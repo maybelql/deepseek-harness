@@ -121,6 +121,113 @@ export interface HarnessLoginEvent {
 /** The `install` value a probe receives once its executable resolved. */
 export type HarnessReadyInstall = Extract<HarnessInstallState, { readonly kind: 'ready' }>
 
+/** Options for one one-shot CLI run through the probe environment. */
+export interface HarnessCliRunOptions {
+  /** Working directory of the command; defaults to the environment's `homeDir`. */
+  readonly cwd?: string
+  /** Explicit environment entries merged over the scrubbed parent environment the seam provides. */
+  readonly env?: Readonly<Record<string, string>>
+  /** Deadline for the whole command in milliseconds; defaults to the environment's `timeoutMs`. */
+  readonly timeoutMs?: number
+}
+
+/** One CLI command that ran to exit; a nonzero exit is the caller's to interpret. */
+export interface HarnessCliResult {
+  /** Exit code; null when the process died from a signal. */
+  readonly exitCode: number | null
+  /** Terminating signal name such as `SIGTERM`; null on a normal exit. */
+  readonly signal: string | null
+  /** Head of stdout, at most 1 MiB in UTF-8 bytes. */
+  readonly stdout: string
+  /** Tail of stderr, at most 16 KiB in UTF-8 bytes. */
+  readonly stderr: string
+}
+
+/** Options for one CLI stdio session. */
+export interface HarnessCliSessionOptions {
+  /** Working directory of the process; defaults to the environment's `homeDir`. */
+  readonly cwd?: string
+  /** Explicit environment entries merged over the scrubbed parent environment the seam provides. */
+  readonly env?: Readonly<Record<string, string>>
+  /** Whether outbound frames carry `"jsonrpc":"2.0"`; `true` when absent. */
+  readonly jsonrpc?: boolean
+  /** Time in milliseconds stdin may stay closed before the process is terminated; 2000 when absent. */
+  readonly closeGraceMs?: number
+}
+
+/** One inbound frame carrying a method: a notification, or a request when `id` is present. */
+export interface HarnessCliInbound {
+  readonly method: string
+  readonly params: unknown
+  /** Present exactly when the peer expects a response to this frame. */
+  readonly id?: number | string
+}
+
+/** How a session's process ended, with the bounded output that was not protocol frames. */
+export interface HarnessCliExit {
+  /** Exit code; null when the process died from a signal or could not start. */
+  readonly exitCode: number | null
+  /** Terminating signal name; null on a normal exit. */
+  readonly signal: string | null
+  /** Last 16 KiB of stderr followed by unparsable stdout lines, for diagnostics. */
+  readonly diagnostics: string
+}
+
+/** A running CLI stdio server speaking one JSON object per line. */
+export interface HarnessCliSession {
+  /**
+   * Send one JSON-RPC request and await its `result`.
+   * @param method - the method name.
+   * @param params - the params field; omitted from the frame when `undefined`.
+   * @param options - a per-request deadline, defaulting to the environment's `timeoutMs`.
+   * @returns the response's `result`.
+   * @throws HarnessCliRpcError for an error response; HarnessCliError `timeout`, `closed` (this side ended the
+   *   session), or `exited` (the process ended first); the environment's abort reason when the probe call was
+   *   cancelled.
+   */
+  request<T = unknown>(method: string, params?: unknown, options?: { readonly timeoutMs?: number }): Promise<T>
+  /**
+   * Send one JSON-RPC notification (no response expected). A no-op once the session is no longer open.
+   * @param method - the method name.
+   * @param params - the params field; omitted from the frame when `undefined`.
+   */
+  notify(method: string, params?: unknown): void
+  /**
+   * Send one pre-built JSON object as a single line, for protocols other than JSON-RPC 2.0. A no-op once the
+   * session is no longer open.
+   * @param frame - the object to write as one line.
+   */
+  write(frame: object): void
+  /**
+   * Observe every parsed JSON line before the JSON-RPC dispatch.
+   * @param listener - receives each parsed object frame.
+   * @returns a disposer removing the listener.
+   */
+  onFrame(listener: (frame: unknown) => void): () => void
+  /**
+   * Observe inbound notifications.
+   * @param listener - receives each notification.
+   * @returns a disposer removing the listener.
+   */
+  onNotification(listener: (notification: HarnessCliInbound) => void): () => void
+  /**
+   * Install the handler for requests the peer sends (frames with both `method` and `id`).
+   * @param handler - returns (or resolves to) the result; a thrown `HarnessCliRpcError` becomes its error response
+   *   and any other throw becomes code `-32000`. `undefined` removes the handler, so the peer receives
+   *   `-32601 Method not found`.
+   * @returns a disposer restoring the handler that was active before this call.
+   */
+  onRequest(handler: ((request: HarnessCliInbound) => unknown) | undefined): () => void
+  /** Resolves once the process has ended and its pipes are drained; never rejects. */
+  readonly exited: Promise<HarnessCliExit>
+  /**
+   * End stdin, give the process `closeGraceMs` to exit, then terminate it.
+   * @returns resolves once the process is gone and its pipes are drained. Idempotent: every call returns the same
+   *   promise.
+   */
+  close(): Promise<void>
+}
+
 /**
  * Everything a probe needs to run a harness CLI; the registry builds one per
  * probe call.
@@ -137,6 +244,20 @@ export interface HarnessProbeEnvironment {
   readonly platform: NodeJS.Platform
   /** The user's persisted choices for this harness. */
   readonly overrides: HarnessOverrides
+  /**
+   * Run one CLI command to exit. `argv[0]` is an absolute path or a bare PATH name.
+   * @param argv - the program and its arguments.
+   * @param options - the working directory, environment entries, and deadline choices.
+   * @returns the exit facts and the bounded output.
+   */
+  run(argv: readonly string[], options?: HarnessCliRunOptions): Promise<HarnessCliResult>
+  /**
+   * Open a newline-delimited JSON session over one CLI's stdio. `argv[0]` as for `run`.
+   * @param argv - the program and its arguments.
+   * @param options - the working directory, environment entries, framing, and close grace.
+   * @returns the session's protocol face.
+   */
+  openSession(argv: readonly string[], options?: HarnessCliSessionOptions): Promise<HarnessCliSession>
 }
 
 /** A harness provider. The registry calls `discover` first and the other members only for a ready install. */

@@ -15,6 +15,7 @@ import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { harnessRegistryDomain, type HarnessOverridesRecord } from './overrides.ts'
+import { createProbeCli } from './cli.ts'
 import type {
   HarnessAuthState, HarnessConfigPatch, HarnessConnectivityResult, HarnessDescriptor, HarnessId,
   HarnessInstallState, HarnessLoginEvent, HarnessModelInfo, HarnessOverrides, HarnessProbe,
@@ -22,6 +23,8 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
+export { HarnessCliError, HarnessCliRpcError } from './cli.ts'
+export type { HarnessCliErrorKind, HarnessCliErrorOptions } from './cli.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -59,6 +62,8 @@ export class HarnessRegistryService extends TypertRemoteService {
   private readonly descriptors = new Map<HarnessId, HarnessDescriptor>()
   /** In-flight probe runs keyed by harness id, so concurrent refreshes share one spawn set. */
   private readonly inFlight = new Map<HarnessId, Promise<HarnessDescriptor>>()
+  /** The CLI release of one probe environment, remembered when the environment was built. */
+  private readonly cliReleases = new WeakMap<HarnessProbeEnvironment, () => Promise<void>>()
   /** The `overrides` table of the registry domain, set by `[Service.init]`. */
   private overridesTable!: KvTable<HarnessId, HarnessOverridesRecord>
 
@@ -190,14 +195,15 @@ export class HarnessRegistryService extends TypertRemoteService {
   @Remote
   async checkConnectivity(harnessId: HarnessId, signal?: AbortSignal): Promise<HarnessConnectivityResult> {
     const probe = this.expectProbe(harnessId)
-    const environment = this.environmentFor(probe, this.signalOf(signal))
-    let install = this.descriptors.get(harnessId)?.install
-    if (install === undefined || install.kind !== 'ready') {
-      install = await this.discoverState(probe, environment)
-    }
-    if (install.kind === 'not-installed') return { ok: false, reason: install.provisionHint, durationMs: 0 }
-    if (install.kind === 'error') return { ok: false, reason: install.message, durationMs: 0 }
-    return probe.checkConnectivity(environment, install)
+    return this.withProbeEnvironment(probe, this.signalOf(signal), async (environment) => {
+      let install = this.descriptors.get(harnessId)?.install
+      if (install === undefined || install.kind !== 'ready') {
+        install = await this.discoverState(probe, environment)
+      }
+      if (install.kind === 'not-installed') return { ok: false, reason: install.provisionHint, durationMs: 0 }
+      if (install.kind === 'error') return { ok: false, reason: install.message, durationMs: 0 }
+      return probe.checkConnectivity(environment, install)
+    })
   }
 
   /**
@@ -212,11 +218,16 @@ export class HarnessRegistryService extends TypertRemoteService {
   async *provision(harnessId: HarnessId, signal?: AbortSignal): AsyncIterable<HarnessProvisionProgress> {
     const probe = this.expectProbe(harnessId)
     const environment = this.environmentFor(probe, this.signalOf(signal))
-    if (probe.provision === undefined) {
-      yield { harnessId, stage: 'failed', message: `Harness ${harnessId} does not support provisioning` }
-      return
+    try {
+      if (probe.provision === undefined) {
+        yield { harnessId, stage: 'failed', message: `Harness ${harnessId} does not support provisioning` }
+        return
+      }
+      yield* probe.provision(environment)
+    } finally {
+      // A consumer that stops reading early also releases, through the generator's return.
+      await this.cliReleaseOf(environment)()
     }
-    yield* probe.provision(environment)
   }
 
   /**
@@ -231,11 +242,16 @@ export class HarnessRegistryService extends TypertRemoteService {
   async *login(harnessId: HarnessId, signal?: AbortSignal): AsyncIterable<HarnessLoginEvent> {
     const probe = this.expectProbe(harnessId)
     const environment = this.environmentFor(probe, this.signalOf(signal))
-    if (probe.login === undefined) {
-      yield { kind: 'error', text: `Harness ${harnessId} does not support login` }
-      return
+    try {
+      if (probe.login === undefined) {
+        yield { kind: 'error', text: `Harness ${harnessId} does not support login` }
+        return
+      }
+      yield* probe.login(environment)
+    } finally {
+      // A consumer that stops reading early also releases, through the generator's return.
+      await this.cliReleaseOf(environment)()
     }
-    yield* probe.login(environment)
   }
 
   /** The registered probe for one harness id, or the `harnesses/unknown-harness` failure. */
@@ -266,21 +282,64 @@ export class HarnessRegistryService extends TypertRemoteService {
     return rows
   }
 
-  /** Build the per-probe-call environment, carrying the stored overrides for this harness. */
+  /** Build the per-probe-call environment, carrying the stored overrides for this harness and the CLI helpers bound to its release. */
   private environmentFor(probe: HarnessProbe, signal: AbortSignal): HarnessProbeEnvironment {
     const record = this.overridesTable.get(probe.id)
     const overrides: HarnessOverrides = {
       ...(record?.binaryPath === undefined ? {} : { binaryPath: record.binaryPath }),
       ...(record?.defaultPermissionMode === undefined ? {} : { defaultPermissionMode: record.defaultPermissionMode }),
     }
-    return {
+    const homeDir = homedir()
+    const cli = createProbeCli({
       subprocess: this.ctx.subprocess,
       signal,
       timeoutMs: this.probeTimeoutMs,
-      homeDir: homedir(),
+      homeDir,
+      platform: process.platform,
+    })
+    const environment: HarnessProbeEnvironment = {
+      subprocess: this.ctx.subprocess,
+      signal,
+      timeoutMs: this.probeTimeoutMs,
+      homeDir,
       platform: process.platform,
       overrides,
+      run: cli.run,
+      openSession: cli.openSession,
     }
+    this.cliReleases.set(environment, () => cli.release())
+    return environment
+  }
+
+  /**
+   * Build the environment for one probe call, run the call's body with it, and always release the CLI it started
+   * afterwards — a probe that forgets to close a session, or one whose call was cancelled, never leaks a CLI
+   * process past its probe call.
+   * @param probe - the registered probe the environment belongs to.
+   * @param signal - the probe call's cancellation.
+   * @param probeCall - the call's body.
+   * @returns the body's outcome.
+   */
+  private async withProbeEnvironment<T>(
+    probe: HarnessProbe,
+    signal: AbortSignal,
+    probeCall: (environment: HarnessProbeEnvironment) => Promise<T>,
+  ): Promise<T> {
+    const environment = this.environmentFor(probe, signal)
+    try {
+      return await probeCall(environment)
+    } finally {
+      await this.cliReleaseOf(environment)()
+    }
+  }
+
+  /**
+   * The CLI release of one environment, recorded when the environment was built.
+   * @param environment - the per-probe-call environment.
+   * @returns the release that ends everything the environment's CLI started.
+   */
+  private cliReleaseOf(environment: HarnessProbeEnvironment): () => Promise<void> {
+    return this.cliReleases.get(environment) as () => Promise<void>
   }
 
   /**
@@ -332,7 +391,20 @@ export class HarnessRegistryService extends TypertRemoteService {
    * @returns the descriptor for the probe's current state.
    */
   private async descriptorOf(probe: HarnessProbe, signal: AbortSignal): Promise<HarnessDescriptor> {
-    const environment = this.environmentFor(probe, signal)
+    return this.withProbeEnvironment(probe, signal, environment => this.probeDescriptor(probe, environment))
+  }
+
+  /**
+   * Probe one harness into a descriptor inside one environment: `discover` first, then the optional stages
+   * concurrently for a ready install. Each stage is contained: a rejected `discover` yields an `error` install
+   * with no further stages, and a rejected optional stage records a `HarnessProbeError` while the other stages'
+   * results stand. An absent optional member is not an error.
+   * @param probe - the registered probe.
+   * @param environment - the per-call probe environment, released when the descriptor is settled.
+   * @returns the descriptor for the probe's current state.
+   */
+  private async probeDescriptor(probe: HarnessProbe, environment: HarnessProbeEnvironment): Promise<HarnessDescriptor> {
+    const signal = environment.signal
     const install = await this.discoverState(probe, environment)
     if (install.kind !== 'ready') {
       return {

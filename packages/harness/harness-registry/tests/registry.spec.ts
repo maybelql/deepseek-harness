@@ -3,13 +3,18 @@
  * ordering, caching, single-flight refresh, contained probe-stage failures,
  * and the Remote methods' outcomes.
  */
+import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { fakeProbe, FULL_CAPABILITIES, harness, READY_INSTALL } from './harness.ts'
-import type { HarnessId, HarnessInstallState, HarnessProbe, HarnessProbeEnvironment, HarnessProvisionProgress } from '../src/types.ts'
+import type {
+  HarnessCliSession, HarnessId, HarnessInstallState, HarnessProbe, HarnessProbeEnvironment, HarnessProvisionProgress,
+} from '../src/types.ts'
 
 const id = (name: string): HarnessId => brandString<HarnessId>(name)
+const rpcFixture = fileURLToPath(new URL('./fixtures/rpc.mjs', import.meta.url))
+const echoFixture = fileURLToPath(new URL('./fixtures/echo.mjs', import.meta.url))
 
 /** The not-installed state the connectivity refusals quote verbatim. */
 const NOT_INSTALLED: HarnessInstallState = {
@@ -548,4 +553,93 @@ it('relays a probe login stream and falls back to one error item without the mem
   const fallback: string[] = []
   for await (const event of ctx.harnesses.login(id('minimal'))) fallback.push(`${event.kind}: ${event.text}`)
   expect(fallback).toEqual(['error: Harness minimal does not support login'])
+})
+
+it('exposes the CLI helpers run and openSession on the probe environment', async () => {
+  const { ctx } = await harness()
+  const { probe, calls } = fakeProbe({ id: 'cli-helpers' })
+  ctx.harnesses.register(probe)
+  await ctx.harnesses.list()
+  expect(typeof calls.lastEnvironment?.run).toBe('function')
+  expect(typeof calls.lastEnvironment?.openSession).toBe('function')
+})
+
+it('closes a session its probe left open once list settles, and refuses the captured CLI afterwards', async () => {
+  const { ctx } = await harness()
+  let environment: HarnessProbeEnvironment | undefined
+  let session: HarnessCliSession | undefined
+  let pending: Promise<unknown> | undefined
+  const leaker: HarnessProbe = {
+    id: id('leaker'),
+    order: 1,
+    displayName: 'Leaking harness',
+    capabilities: FULL_CAPABILITIES,
+    async discover(current: HarnessProbeEnvironment) {
+      environment = current
+      session = await current.openSession([rpcFixture, 'hang'], { closeGraceMs: 100 })
+      pending = session.request('silent')
+      // The release rejects this while list is still settling; the handler keeps that rejection observed.
+      pending.catch(() => {})
+      return READY_INSTALL
+    },
+    async checkConnectivity() {
+      return { ok: true, detail: 'ok', durationMs: 1 }
+    },
+  }
+  ctx.harnesses.register(leaker)
+  await ctx.harnesses.list()
+  // The leaked hang was terminated with the release, so its exit is already settled when list returns.
+  await session?.exited
+  await expect(pending).rejects.toMatchObject({ kind: 'closed' })
+  expect(environment).toBeDefined()
+  await expect(environment!.run([echoFixture, '--stdout', 'x'])).rejects.toMatchObject({
+    name: 'HarnessCliError', kind: 'closed', message: 'the probe call that owned this CLI has finished',
+  })
+})
+
+it('releases the CLI sessions a probe leaks through checkConnectivity, provision, and login', async () => {
+  const { ctx } = await harness()
+  const leaked: HarnessCliSession[] = []
+  /** Leave one silent session open, for the release to close behind the probe call. */
+  const leaveOpen = async (environment: HarnessProbeEnvironment): Promise<void> => {
+    leaked.push(await environment.openSession([rpcFixture, 'silent']))
+  }
+  const leaky: HarnessProbe = {
+    id: id('leaky'),
+    order: 1,
+    displayName: 'Leaky harness',
+    capabilities: FULL_CAPABILITIES,
+    async discover() {
+      return READY_INSTALL
+    },
+    async checkConnectivity(environment: HarnessProbeEnvironment) {
+      await leaveOpen(environment)
+      return { ok: true, detail: 'ok', durationMs: 1 }
+    },
+    async *provision(environment: HarnessProbeEnvironment) {
+      await leaveOpen(environment)
+      yield { harnessId: id('leaky'), stage: 'checking', message: 'leaking a session' }
+    },
+    async *login(environment: HarnessProbeEnvironment) {
+      await leaveOpen(environment)
+      yield { kind: 'done', text: 'leaked' }
+    },
+  }
+  ctx.harnesses.register(leaky)
+  await ctx.harnesses.list()
+
+  await ctx.harnesses.checkConnectivity(id('leaky'))
+  await leaked[0]?.exited
+
+  // A consumer that stops reading early releases the generator's environment through its return.
+  for await (const item of ctx.harnesses.provision(id('leaky'))) {
+    expect(item.stage).toBe('checking')
+    break
+  }
+  await leaked[1]?.exited
+
+  const events: string[] = []
+  for await (const event of ctx.harnesses.login(id('leaky'))) events.push(event.kind)
+  expect(events).toEqual(['done'])
+  await leaked[2]?.exited
 })
