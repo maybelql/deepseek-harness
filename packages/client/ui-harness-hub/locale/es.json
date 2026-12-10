@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interfaz de configuración de Harness",
+    "description": "Muestra el estado de instalación, inicio de sesión, modelos y conectividad de los Harness de agentes de código instalados en este equipo."
+  }
+}

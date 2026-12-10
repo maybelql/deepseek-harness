@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interface de réglages des Harness",
+    "description": "Affiche l’état d’installation, de connexion, des modèles et de connectivité des Harness d’agents de codage installés sur cette machine."
+  }
+}

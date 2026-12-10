@@ -68,6 +68,9 @@
       "path": "../../preset/agent-preset-registry"
     },
     {
+      "path": "../../harness/harness-registry"
+    },
+    {
       "path": "../../settings/settings"
     },
     {
