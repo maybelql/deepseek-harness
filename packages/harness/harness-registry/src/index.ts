@@ -409,7 +409,8 @@ export class HarnessRegistryService extends TypertRemoteService {
     if (install.kind !== 'ready') {
       return {
         id: probe.id, order: probe.order, displayName: probe.displayName, brandIcon: null,
-        capabilities: probe.capabilities, install, auth: { kind: 'unknown' }, models: [], errors: [],
+        capabilities: probe.capabilities, install, auth: { kind: 'unknown' }, models: [],
+        overrides: environment.overrides, errors: [],
       }
     }
     const errors: HarnessProbeError[] = []
@@ -430,6 +431,7 @@ export class HarnessRegistryService extends TypertRemoteService {
       auth,
       models,
       ...(quota === undefined ? {} : { quota }),
+      overrides: environment.overrides,
       errors,
     }
   }

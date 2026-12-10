@@ -55,3 +55,33 @@ it('drops the stored record once every field is cleared', async () => {
   await ctx.harnesses.updateConfig(id('clearable'), { binaryPath: null })
   expect(calls.lastEnvironment?.overrides).toEqual({})
 })
+
+it('descriptors carry the stored overrides', async () => {
+  const { ctx } = await harness()
+  const { probe } = fakeProbe({ id: 'described' })
+  ctx.harnesses.register(probe)
+
+  const saved = await ctx.harnesses.updateConfig(id('described'), { defaultPermissionMode: 'plan' })
+  expect(saved.overrides).toEqual({ defaultPermissionMode: 'plan' })
+  const rows = await ctx.harnesses.list()
+  expect(rows.find(row => row.id === id('described'))?.overrides).toEqual({ defaultPermissionMode: 'plan' })
+
+  const cleared = await ctx.harnesses.updateConfig(id('described'), { defaultPermissionMode: null })
+  expect(cleared.overrides).toEqual({})
+})
+
+it('a ready and a non-ready descriptor both carry the stored overrides', async () => {
+  const { ctx } = await harness()
+  const ready = fakeProbe({ id: 'ready-carrier' })
+  const absent = fakeProbe({
+    id: 'absent-carrier',
+    install: { kind: 'not-installed', canAutoProvision: true, provisionHint: 'run dsh harness install' },
+  })
+  ctx.harnesses.register(ready.probe)
+  ctx.harnesses.register(absent.probe)
+
+  const readySaved = await ctx.harnesses.updateConfig(id('ready-carrier'), { binaryPath: '/bin/stored' })
+  expect(readySaved.overrides).toEqual({ binaryPath: '/bin/stored' })
+  const absentSaved = await ctx.harnesses.updateConfig(id('absent-carrier'), { binaryPath: '/bin/stored' })
+  expect(absentSaved.overrides).toEqual({ binaryPath: '/bin/stored' })
+})

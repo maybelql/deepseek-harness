@@ -81,6 +81,8 @@ export interface HarnessDescriptor {
   readonly auth: HarnessAuthState
   readonly models: readonly HarnessModelInfo[]
   readonly quota?: HarnessQuota
+  /** The user's persisted choices for this harness; an absent field means "use the probe default". */
+  readonly overrides: HarnessOverrides
   readonly errors: readonly HarnessProbeError[]
 }
 
