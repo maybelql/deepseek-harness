@@ -15,6 +15,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as JsonStorage from '@deepseek-ai/dsh-storage-json'
 import * as Domains from '@deepseek-ai/dsh-storage-domain'
 import LocalSubprocess from '@deepseek-ai/dsh-subprocess-local'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import HarnessRegistry from '../src/index.ts'
 import type { Config } from '../src/index.ts'
@@ -32,6 +33,7 @@ export async function harness(config?: Config): Promise<{ ctx: Context; registry
   await ctx.plugin(Storage)
   await ctx.plugin(JsonStorage, { root: join(root, 'storage') })
   await ctx.plugin(Domains, { backend: 'json' })
+  await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(LocalSubprocess)
   const registry = await ctx.plugin(HarnessRegistry, config)
   return { ctx, registry }

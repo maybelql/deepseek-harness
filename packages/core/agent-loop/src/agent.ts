@@ -10,17 +10,21 @@ import type {
   AgentEventDispatch,
   AgentOptions,
   AgentStatus,
+  AgentTurnDriver,
   CancelOptions,
   ModelSelection,
   ModelSelectionProjectionState,
   InboxTarget,
   PreStepDecision,
   RequestErrorAction,
+  TurnDriverContext,
+  TurnDriverOutcome,
 } from '@deepseek-ai/dsh-agent'
 import { AgentModel, agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent'
 import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
 import {
   LlmError,
+  QUOTA_EXCEEDED_CODE,
   createAssistantMessage,
   createDeveloperMessage,
   errorChain,
@@ -47,6 +51,34 @@ interface LoopProjections {
   readonly modelSelection: () => ModelSelectionProjectionState
   /** Current queued and claimed input. */
   readonly inbox: () => InboxProjectionState
+}
+
+/** Driver registry and session cleanup surface owned by the loop plugin. */
+export interface AgentTurnDrivers {
+  /**
+   * Find the driver registered for one provider route.
+   * @param provider - the turn's model-selection provider.
+   * @returns the matching driver, or undefined when none handles the provider.
+   */
+  find(provider: string): AgentTurnDriver | undefined
+  /**
+   * Release driver-owned resources for one Session.
+   * @param sessionId - the disposed Session identity.
+   * @param driverIds - drivers that executed turns for this Session.
+   * @param selectionProvider - the Session's current provider route, when selected.
+   * @returns completion of cleanup.
+   */
+  disposeSession(
+    sessionId: SessionId,
+    driverIds: ReadonlySet<string>,
+    selectionProvider: string | undefined,
+  ): Promise<void>
+}
+
+/** Loop without registered turn drivers. */
+const NO_TURN_DRIVERS: AgentTurnDrivers = {
+  find: () => undefined,
+  disposeSession: () => Promise.resolve(),
 }
 
 type Phase =
@@ -131,6 +163,10 @@ export class ReactLoopAgent implements Agent {
   private assistantAttemptCounter = 0
   /** Identities fully frozen by this loop; weak references do not retain replaced history. */
   private readonly frozenMessages = new WeakSet<Message>()
+  /** Driver currently executing an external turn, when any. */
+  private activeDriver: AgentTurnDriver | undefined
+  /** Drivers that executed at least one turn for this Session. */
+  private readonly executedDriverIds = new Set<string>()
 
   constructor(
     private loopCtx: Context,
@@ -140,6 +176,7 @@ export class ReactLoopAgent implements Agent {
     projections: LoopProjections,
     lastTurn: number,
     private readonly lifetimeSignal: AbortSignal,
+    private readonly drivers: AgentTurnDrivers = NO_TURN_DRIVERS,
   ) {
     this.requestSurfaceGeneration = session.surface.contentGeneration
     this.dispatch = agentEvents(loopCtx, this)
@@ -166,6 +203,33 @@ export class ReactLoopAgent implements Agent {
   }
 
   send(message: UserMessage, target: InboxTarget, wakeup: boolean): void {
+    const active = this.activeDriver
+    if (wakeup && target === 'next-step' && active?.tryLiveSteer !== undefined && this.phase.kind === 'running') {
+      // A live-steer attempt decides asynchronously; a refusal falls back to
+      // the durable next-step queue inside the same turn.
+      const signal = this.phase.abort.signal
+      void this.tryLiveSteer(active, message, signal).catch((error: unknown) => {
+        this.loopCtx.logger.warn(`agent "${this.id}": live-steer fallback failed: ${errorChain(error)}`)
+      })
+      return
+    }
+    this.enqueueSend(message, target, wakeup)
+  }
+
+  /** Attempt a live driver steer, queueing the message in next-step on refusal or failure. */
+  private async tryLiveSteer(driver: AgentTurnDriver, message: UserMessage, signal: AbortSignal): Promise<void> {
+    let steered = false
+    try {
+      steered = await driver.tryLiveSteer?.(this, message) ?? false
+    } catch (error: unknown) {
+      this.loopCtx.logger.warn(`agent "${this.id}": live steer failed: ${errorChain(error)}`)
+    }
+    if (steered || signal.aborted || this.lifetimeSignal.aborted) return
+    this.enqueueSend(message, 'next-step', true)
+  }
+
+  /** Append one message to the inbox and wake the loop when requested. */
+  private enqueueSend(message: UserMessage, target: InboxTarget, wakeup: boolean): void {
     // Waking input cannot join an aborted activity, so it starts the next turn.
     // Captured before the insertion so a reentrant cancel from a splice observer cannot reclassify it.
     const wakingAfterAbort = wakeup && this.phase.kind !== 'idle' && this.phase.abort.signal.aborted
@@ -311,6 +375,84 @@ export class ReactLoopAgent implements Agent {
     return { ...decision, assembly, selection, toolStep }
   }
 
+  /** Execute one turn through a registered driver while the loop keeps its boundaries. */
+  private async driverTurn(
+    driver: AgentTurnDriver,
+    selection: Readonly<ModelSelection>,
+    turn: number,
+    signal: AbortSignal,
+  ): Promise<TurnEndReason> {
+    const claimed = this.inbox.claim('next-turn', turn)
+    if (claimed.length === 0) return { kind: 'completed' }
+    for (const message of claimed) {
+      this.session.append('user/message', message, { surfaceOp: 'append' })
+    }
+    this.executedDriverIds.add(driver.id)
+    const ctx: TurnDriverContext = {
+      agent: this,
+      session: this.session,
+      turn,
+      selection,
+      messages: claimed,
+      cwd: this.session.header.cwd,
+      signal,
+      emitAssistantStream: (frame) => { this.dispatch.emit('agent/assistant-stream', { frame }) },
+    }
+    this.activeDriver = driver
+    let outcome: TurnDriverOutcome
+    try {
+      outcome = await driver.executeTurn(ctx)
+    } finally {
+      if (this.activeDriver === driver) this.activeDriver = undefined
+    }
+    if (signal.aborted) {
+      this.inbox.returnClaims()
+      return { kind: 'aborted', reason: abortedCancelCause(signal) ?? { kind: 'user' } }
+    }
+    switch (outcome.stopReason) {
+      case 'completed':
+        if (this.inbox.nextStep.length === 0) {
+          await this.dispatch.serial('agent/turn-stopping', { turn, signal })
+          signal.throwIfAborted()
+        }
+        return { kind: 'completed' }
+      case 'aborted':
+        this.inbox.returnClaims()
+        return { kind: 'aborted', reason: abortedCancelCause(signal) ?? { kind: 'user' } }
+      case 'error': {
+        if (outcome.error instanceof Error) throw outcome.error
+        throw new Error(outcome.error === undefined
+          ? `turn driver "${driver.id}" failed`
+          : errorChain(outcome.error))
+      }
+      case 'quota_exhausted': {
+        const detail = outcome.error === undefined
+          ? `turn driver "${driver.id}" quota exhausted`
+          : errorChain(outcome.error)
+        const message = outcome.quotaResetsAt === undefined
+          ? detail
+          : `${detail} (quota resets at ${outcome.quotaResetsAt})`
+        throw new LlmError(message, QUOTA_EXCEEDED_CODE)
+      }
+      /* v8 ignore next -- stopReason is a closed union */
+      default:
+        return assertNever(outcome.stopReason)
+    }
+  }
+
+  /**
+   * Release driver-owned resources for this Session. Called by the loop
+   * factory when the Agent teardown reaches quiescence.
+   * @returns completion of session cleanup across matching drivers.
+   */
+  disposeDrivers(): Promise<void> {
+    return this.drivers.disposeSession(
+      this.id,
+      this.executedDriverIds,
+      this.model.current()?.provider,
+    )
+  }
+
   /** Open one turn before claiming its first proposed step. */
   private async turn(): Promise<boolean> {
     if (this.phase.kind !== 'running') {
@@ -329,58 +471,66 @@ export class ReactLoopAgent implements Agent {
     let turnEnds: TurnEndReason | null = null
     let target: InboxTarget = 'next-turn'
     try {
-      while (true) {
-        signal.throwIfAborted()
-        const step = phase.step + 1
-        const decision = await this.preStep(target, { turn, step })
-        if (decision.kind === 'reject') {
-          turnEnds = { kind: 'blocked' }
-          return false
-        }
-        if (turnEnds && decision.messages.length === 0) break
-        // A removed waking message or an enter decision rewritten to empty
-        // still owns the initial turn boundary, but it spends no model call.
-        if (phase.step === 0 && decision.messages.length === 0) {
-          turnEnds = { kind: 'completed' }
-          return false
-        }
-        signal.throwIfAborted()
-        this.session.append('step/start', { turn, step })
-        phase.step = step
-        const toolRecovery = new ToolCallRecovery()
-        const stopRecovery = this.ctx.on('session/event', (session, event) => {
-          if (session === this.session) toolRecovery.observe(event)
-        })
-        try {
-          // max-tokens is sticky: once any step hits the ceiling, later steps
-          // that complete normally must not downgrade the turn outcome.
-          const stepEnd = await this.step(decision)
-          // max-tokens stays sticky: a later completed step must not
-          // downgrade the turn outcome.
-          if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
-        } catch (error: unknown) {
-          try {
-            for (const event of toolRecovery.results()) {
-              this.session.append('tool/result', event.data, {
-                surfaceOp: 'append',
-                ...event.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: event.sourceEventSeqs },
-              })
-            }
-          } catch (recoveryError: unknown) {
-            throw new AggregateError([error, recoveryError], 'Step failed and its pending tool results could not be recorded', { cause: error })
-          }
-          throw error
-        } finally {
-          stopRecovery()
-          this.session.append('step/end', { turn, step })
-        }
-        signal.throwIfAborted()
-        if (turnEnds && this.inbox.nextStep.length === 0) {
-          await this.dispatch.serial('agent/turn-stopping', { turn, signal })
+      const selection = this.model.current()
+      const driver = selection === undefined ? undefined : this.drivers.find(selection.provider)
+      if (driver !== undefined && selection !== undefined) {
+        const reason = await this.driverTurn(driver, selection, turn, signal)
+        turnEnds = reason
+        if (reason.kind === 'aborted') return false
+      } else {
+        while (true) {
           signal.throwIfAborted()
+          const step = phase.step + 1
+          const decision = await this.preStep(target, { turn, step })
+          if (decision.kind === 'reject') {
+            turnEnds = { kind: 'blocked' }
+            return false
+          }
+          if (turnEnds && decision.messages.length === 0) break
+          // A removed waking message or an enter decision rewritten to empty
+          // still owns the initial turn boundary, but it spends no model call.
+          if (phase.step === 0 && decision.messages.length === 0) {
+            turnEnds = { kind: 'completed' }
+            return false
+          }
+          signal.throwIfAborted()
+          this.session.append('step/start', { turn, step })
+          phase.step = step
+          const toolRecovery = new ToolCallRecovery()
+          const stopRecovery = this.ctx.on('session/event', (session, event) => {
+            if (session === this.session) toolRecovery.observe(event)
+          })
+          try {
+            // max-tokens is sticky: once any step hits the ceiling, later steps
+            // that complete normally must not downgrade the turn outcome.
+            const stepEnd = await this.step(decision)
+            // max-tokens stays sticky: a later completed step must not
+            // downgrade the turn outcome.
+            if (turnEnds === null || turnEnds.kind !== 'max-tokens') turnEnds = stepEnd
+          } catch (error: unknown) {
+            try {
+              for (const event of toolRecovery.results()) {
+                this.session.append('tool/result', event.data, {
+                  surfaceOp: 'append',
+                  ...event.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: event.sourceEventSeqs },
+                })
+              }
+            } catch (recoveryError: unknown) {
+              throw new AggregateError([error, recoveryError], 'Step failed and its pending tool results could not be recorded', { cause: error })
+            }
+            throw error
+          } finally {
+            stopRecovery()
+            this.session.append('step/end', { turn, step })
+          }
+          signal.throwIfAborted()
+          if (turnEnds && this.inbox.nextStep.length === 0) {
+            await this.dispatch.serial('agent/turn-stopping', { turn, signal })
+            signal.throwIfAborted()
+          }
+          if (turnEnds && this.inbox.nextStep.length === 0) break
+          target = 'next-step'
         }
-        if (turnEnds && this.inbox.nextStep.length === 0) break
-        target = 'next-step'
       }
     } catch (error: unknown) {
       // A cause is present exactly while the signal is aborted.

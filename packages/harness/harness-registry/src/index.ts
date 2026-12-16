@@ -14,7 +14,9 @@ import z from '@deepseek-ai/schemastery'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
+import type {} from '@deepseek-ai/dsh-session-projection'
 import { harnessRegistryDomain, type HarnessOverridesRecord } from './overrides.ts'
+import { harnessStateProjectionDefinition } from './projection.ts'
 import { createProbeCli } from './cli.ts'
 import type {
   HarnessAuthState, HarnessConfigPatch, HarnessConnectivityResult, HarnessDescriptor, HarnessId,
@@ -23,6 +25,7 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
+export { harnessStateProjectionDefinition } from './projection.ts'
 export { HarnessCliError, HarnessCliRpcError } from './cli.ts'
 export type { HarnessCliErrorKind, HarnessCliErrorOptions } from './cli.ts'
 
@@ -46,7 +49,7 @@ function messageOf(error: unknown): string {
 /** The harness registry service. */
 export class HarnessRegistryService extends TypertRemoteService {
   /** The domain facility backs the durable overrides; probes spawn through the managed subprocess seam. */
-  static inject = ['storageDomain', 'subprocess']
+  static inject = ['storageDomain', 'subprocess', 'sessionProjections']
 
   /** Deployment config. */
   static Config: z<Config> = z.object({
@@ -79,6 +82,7 @@ export class HarnessRegistryService extends TypertRemoteService {
   }
 
   protected async [Service.init](): Promise<void> {
+    await this.ctx.sessionProjections.register(harnessStateProjectionDefinition)
     const domain = await this.ctx.storageDomain.open(harnessRegistryDomain)
     this.overridesTable = domain.table('overrides')
     this.ctx.effect(() => () => domain.close(), 'harnesses.registry-domain')

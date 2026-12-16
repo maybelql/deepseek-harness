@@ -7,12 +7,92 @@
 
 import type { SubprocessRuntime } from '@deepseek-ai/dsh-subprocess'
 import type { Branded } from '@deepseek-ai/dsh-brand'
+import type { SessionSeq } from '@deepseek-ai/dsh-session/types'
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import type {} from '@deepseek-ai/dsh-session-projection/types'
 
 /** Harness id: a built-in id such as `dsh`, `codex`, `claude`, `zcode`, `antigravity`, or a registered extension id. */
 export type HarnessId = Branded<'HarnessId'>
 
 /** Permission presets a harness accepts; each probe lists the subset it supports. */
 export type HarnessPermissionMode = 'supervised' | 'accept-edits' | 'plan' | 'full-auto' | 'read-only'
+
+/** One harness's native session binding folded from `harness/session-bound`. */
+export interface HarnessSessionBinding {
+  /** Harness-issued native session or thread id. */
+  readonly nativeSessionId: string
+  /** DSH Session sequence through which the native session is synchronized. */
+  readonly syncedThroughSeq: SessionSeq
+  /** Effective working directory at bind time. */
+  readonly cwd: string
+}
+
+/** Client-visible harness state folded from the Session's `harness/*` events. */
+export interface HarnessStateProjection {
+  /** Harness currently driving the Session; `dsh` before the first harness event. */
+  readonly activeHarnessId: HarnessId
+  /** Session-scoped permission mode; `supervised` before the first harness event. */
+  readonly permissionMode: string
+  /** Native session bindings keyed by harness id. */
+  readonly bindings: Readonly<Record<string, HarnessSessionBinding>>
+}
+
+declare module '@deepseek-ai/dsh-session/types' {
+  interface SessionEventMap {
+    /**
+     * Records a harness's native session binding for this Session, including
+     * the synchronized DSH sequence watermark and an adapter-private resume cursor.
+     */
+    'harness/session-bound': {
+      /** Harness that owns the native session. */
+      harnessId: HarnessId
+      /** Harness-issued native session or thread id. */
+      nativeSessionId: string
+      /** Effective working directory when the binding was recorded. */
+      cwd: string
+      /** Permission mode in effect for the binding. */
+      permissionMode: string
+      /** DSH Session sequence through which the native session is synchronized. */
+      syncedThroughSeq: SessionSeq
+      /** Adapter-private resume cursor. */
+      resumeCursor?: JsonValue
+    }
+    /**
+     * Records a Portable Context Handoff that transferred Session context from
+     * one harness to another over an inclusive DSH sequence range.
+     */
+    'harness/context-handoff': {
+      /** Harness supplying the history. */
+      fromHarnessId: HarnessId
+      /** Harness receiving the history. */
+      toHarnessId: HarnessId
+      /** First inclusive DSH sequence covered by the handoff. */
+      coveredFromSeq: SessionSeq
+      /** Last inclusive DSH sequence covered by the handoff. */
+      coveredThroughSeq: SessionSeq
+      /** Estimated token size of the transferred context. */
+      estimatedTokens: number
+      /** Structured handoff summary digest. */
+      summaryDigest: string
+      /** Working-tree paths changed before the handoff. */
+      changedFiles: string[]
+    }
+    /**
+     * Records a session-scoped harness permission-mode change.
+     */
+    'harness/permission-mode': {
+      /** Permission mode in effect from this event forward. */
+      mode: HarnessPermissionMode
+    }
+  }
+}
+
+declare module '@deepseek-ai/dsh-session-projection/types' {
+  interface SessionProjectionMap {
+    /** Active harness, permission mode, and native session bindings folded from `harness/*` events. */
+    harnessState: HarnessStateProjection
+  }
+}
 
 /** What the orchestrator and the client may assume about one harness. Readers use these flags instead of branching on the harness id. */
 export interface HarnessCapabilities {

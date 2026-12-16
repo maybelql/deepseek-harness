@@ -16,6 +16,7 @@ import type {
   AgentHandle,
   AgentOptions,
   AgentSetup,
+  AgentTurnDriver,
   CreateAgentFromDataOptions,
   CreateAgentOptions,
   ResumeAgentOptions,
@@ -32,7 +33,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
-import { ReactLoopAgent } from './agent.ts'
+import { ReactLoopAgent, type AgentTurnDrivers } from './agent.ts'
 import { inboxProjectionDefinition, type InboxProjectionState } from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
@@ -306,6 +307,10 @@ export class AgentLoop extends Service implements AgentFactory {
   private readonly runtime: { ctx: Context }
   private modelProjectionHandle!: ProjectionHandle<ModelSelectionProjectionState>
   private inboxProjectionHandle!: ProjectionHandle<InboxProjectionState>
+  /** Registered turn drivers keyed by driver id, in registration order. */
+  private readonly driverEntries = new Map<string, AgentTurnDriver>()
+  /** Driver lookup and cleanup callbacks passed into each loop agent. */
+  private readonly driverRuntime: AgentTurnDrivers
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'agentLoop')
@@ -317,6 +322,64 @@ export class AgentLoop extends Service implements AgentFactory {
     validateConfiguredAgents(this.config.agents)
     this.ownership = new FactoryOwnership(ctx.fiber)
     this.runtime = { ctx }
+    this.driverRuntime = {
+      find: provider => this.findDriver(provider),
+      disposeSession: (sessionId, driverIds, selectionProvider) =>
+        this.disposeDriverSessions(sessionId, driverIds, selectionProvider),
+    }
+  }
+
+  /**
+   * Register one turn driver. The registration is an effect of the loop
+   * service, so it leaves with the service fiber; a second driver with the
+   * same id fails loud.
+   * @param driver - the driver implementation.
+   * @returns the exact Cordis effect disposer that unregisters the driver.
+   */
+  registerDriver(driver: AgentTurnDriver): () => void {
+    // oxlint-disable-next-line typescript/no-misused-promises -- the yielded disposer is synchronous
+    return this.ctx.effect(function* (this: AgentLoop) {
+      if (this.driverEntries.has(driver.id)) throw new Error(`Duplicate turn driver: ${driver.id}`)
+      this.driverEntries.set(driver.id, driver)
+      yield () => {
+        if (this.driverEntries.get(driver.id) === driver) this.driverEntries.delete(driver.id)
+      }
+    }.bind(this), 'agentLoop.registerDriver()')
+  }
+
+  /** Find the first registered driver matching a provider route in registration order. */
+  private findDriver(provider: string): AgentTurnDriver | undefined {
+    for (const driver of this.driverEntries.values()) {
+      if (driver.matches(provider)) return driver
+    }
+    return undefined
+  }
+
+  /** Release session-scoped resources on drivers that served or match this Session. */
+  private async disposeDriverSessions(
+    sessionId: SessionId,
+    driverIds: ReadonlySet<string>,
+    selectionProvider: string | undefined,
+  ): Promise<void> {
+    const targets = new Set<AgentTurnDriver>()
+    for (const id of driverIds) {
+      const driver = this.driverEntries.get(id)
+      if (driver?.disposeSession !== undefined) targets.add(driver)
+    }
+    if (selectionProvider !== undefined) {
+      const driver = this.findDriver(selectionProvider)
+      if (driver?.disposeSession !== undefined) targets.add(driver)
+    }
+    const calls: Promise<void>[] = []
+    for (const driver of targets) {
+      if (driver.disposeSession !== undefined) calls.push(driver.disposeSession(sessionId))
+    }
+    const settlements = await Promise.allSettled(calls)
+    const failures: unknown[] = []
+    for (const settlement of settlements) {
+      if (settlement.status === 'rejected') failures.push(settlement.reason)
+    }
+    throwCollectedFailures(failures, `agent "${sessionId}" driver disposal failed`)
   }
 
   protected async [Service.init](): Promise<void> {
@@ -515,6 +578,13 @@ export class AgentLoop extends Service implements AgentFactory {
       } catch (error: unknown) {
         failures.push(error)
       }
+      if (machine !== undefined) {
+        try {
+          await machine.disposeDrivers()
+        } catch (error: unknown) {
+          failures.push(error)
+        }
+      }
       try {
         await machine?.scope.dispose()
       } catch (error: unknown) {
@@ -563,11 +633,13 @@ export class AgentLoop extends Service implements AgentFactory {
         modelSelection: this.modelProjectionHandle.readerFor(session),
         inbox: this.inboxProjectionHandle.readerFor(session),
       }
+      const driverRuntime = this.driverRuntime
       unfollowOwner = ownerCtx.effect(function* () {
         const created = machine = new ReactLoopAgent(
           loopCtx, id, agentOptions, session,
           projections,
           lastTurn, abort.signal,
+          driverRuntime,
         )
         machineReady.resolve()
         // Adopt the scope on its original fiber so it cannot unload before teardown.

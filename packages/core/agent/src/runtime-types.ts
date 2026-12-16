@@ -10,7 +10,7 @@ import type { Scoped } from '@deepseek-ai/dsh-scope'
 import type {
   LlmAttemptId, LlmCallConfig, LlmFailure, MessageId, ReasoningEffortId, ResolvedRetryPolicy, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
-import type { AgentCancelCause, Session, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
+import type { AgentCancelCause, Session, SessionId, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 export type { AgentCancelCause } from '@deepseek-ai/dsh-session'
 import type { Agent, InboxTarget, ModelSelection } from './types.ts'
 export type { Agent } from './types.ts'
@@ -150,6 +150,74 @@ export type RequestErrorAction = { kind: 'retry' } | undefined
 
 /** Why a session lifecycle began; seeded creates are `startup`, while persisted loads are `resume`. */
 export type SessionStartSource = 'startup' | 'resume' | 'clear' | 'compact'
+
+/**
+ * One turn's execution context handed to an {@link AgentTurnDriver}. The loop
+ * owns turn boundaries, inbox claims, cancellation, status, and streaming
+ * dispatch; the driver owns everything inside the turn.
+ */
+export interface TurnDriverContext {
+  /** Agent whose turn is executing. */
+  readonly agent: Agent
+  /** Live session the driver appends durable events to. */
+  readonly session: Session
+  /** Durable turn number opened by `turn/start`. */
+  readonly turn: number
+  /** Model selection that routed this turn to the driver. */
+  readonly selection: Readonly<ModelSelection>
+  /** Claimed user messages entering the turn; the loop logs them as `user/message`. */
+  readonly messages: readonly UserMessage[]
+  /** Session working directory from `session.header.cwd`, or undefined when absent. */
+  readonly cwd: string | undefined
+  /** Turn cancellation signal; aborted by `agent.cancel()`. */
+  readonly signal: AbortSignal
+  /**
+   * Publish one live assistant-stream frame through the agent's `agent/assistant-stream` event.
+   * @param frame - one ordered start, chunk, or end publication.
+   */
+  emitAssistantStream(frame: AssistantStreamFrame): void
+}
+
+/** Terminal result of one {@link AgentTurnDriver.executeTurn} call. */
+export interface TurnDriverOutcome {
+  /** Why the turn ended; the loop maps this to the durable `turn/end` reason. */
+  readonly stopReason: 'completed' | 'aborted' | 'error' | 'quota_exhausted'
+  /** Failure raised for `error`, or optional driver detail for `quota_exhausted`. */
+  readonly error?: unknown
+  /** ISO timestamp when an exhausted quota resets, when the harness reports it. */
+  readonly quotaResetsAt?: string
+}
+
+/** Pluggable turn executor selected by a turn's model-selection provider. */
+export interface AgentTurnDriver {
+  /** Stable identity used for duplicate rejection and session cleanup tracking. */
+  readonly id: string
+  /**
+   * Report whether this driver handles a provider route.
+   * @param provider - the turn's model-selection provider.
+   * @returns whether the loop routes a turn using this provider to this driver.
+   */
+  matches(provider: string): boolean
+  /**
+   * Execute one complete turn, including its steps, tools, and approval settlement.
+   * @param ctx - the loop-owned turn context.
+   * @returns the terminal outcome the loop records at `turn/end`.
+   */
+  executeTurn(ctx: TurnDriverContext): Promise<TurnDriverOutcome>
+  /**
+   * Attempt to inject a steering message into the driver's active turn.
+   * @param agent - the agent receiving the steering message.
+   * @param message - the steering message.
+   * @returns whether the driver accepted it; `false` queues it at the next-step boundary.
+   */
+  tryLiveSteer?(agent: Agent, message: UserMessage): Promise<boolean>
+  /**
+   * Release session-scoped resources owned by this driver, such as subprocesses.
+   * @param sessionId - the disposed Session identity.
+   * @returns completion of cleanup.
+   */
+  disposeSession?(sessionId: SessionId): Promise<void>
+}
 
 /** One process-local live assistant streaming publication. */
 export type AssistantStreamFrame =

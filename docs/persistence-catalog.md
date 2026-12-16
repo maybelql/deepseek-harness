@@ -42,6 +42,9 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:feedback/message-put` | event | `b5086d249e8502e9ead1d39156bb8d559bde7951cac0f14ce150345b4e42a2bf` | [`{ type: "feedback/message-put" }`](#persistence-type-sha256-b5086d249e8502e9ead1d39156bb8d559bde7951cac0f14ce150345b4e42a2bf) |
 | `event:feedback/record` | event | `b54940ff095c17e874c5be03815f4c2145a256cf3a1d34dae4ab2f7769dfffe8` | [`{ type: "feedback/record" }`](#persistence-type-sha256-b54940ff095c17e874c5be03815f4c2145a256cf3a1d34dae4ab2f7769dfffe8) |
 | `event:goal/change` | event | `763c8a20af487263a0080548274f7437ef4a86e0ba8769127d1ced10a72c664d` | [`{ type: "goal/change" }`](#persistence-type-sha256-763c8a20af487263a0080548274f7437ef4a86e0ba8769127d1ced10a72c664d) |
+| `event:harness/context-handoff` | event | `90db946ea9c65efc828ef0d333e4ec6d909cdbcf80ddb2f87a84a5b332b4425d` | [`{ type: "harness/context-handoff" }`](#persistence-type-sha256-90db946ea9c65efc828ef0d333e4ec6d909cdbcf80ddb2f87a84a5b332b4425d) |
+| `event:harness/permission-mode` | event | `d8f3a620597325f53f0f90cebcfb7c93842787325ac04d1fe08b47e1197f33d9` | [`{ type: "harness/permission-mode" }`](#persistence-type-sha256-d8f3a620597325f53f0f90cebcfb7c93842787325ac04d1fe08b47e1197f33d9) |
+| `event:harness/session-bound` | event | `3e1bde4f33c920eb937ce21f065b887d885ae4330dddf953f25981226341aa64` | [`{ type: "harness/session-bound" }`](#persistence-type-sha256-3e1bde4f33c920eb937ce21f065b887d885ae4330dddf953f25981226341aa64) |
 | `event:hook/invoked` | event | `8a6e1ec9e8db346b0e02f027db73c07a94f067a26d40c1aef1abd09c47ce7ba0` | [`{ type: "hook/invoked" }`](#persistence-type-sha256-8a6e1ec9e8db346b0e02f027db73c07a94f067a26d40c1aef1abd09c47ce7ba0) |
 | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
 | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
@@ -577,6 +580,80 @@ Source: [`packages/feedback/command-feedback/src/types.ts:40`](../packages/feedb
 ```
 
 Source: [`packages/goal/goal/src/domain.ts:66`](../packages/goal/goal/src/domain.ts)
+
+### `harness/*`
+
+<a id="harnesscontext-handoff--log-only"></a>
+
+#### `harness/context-handoff` — log-only
+
+```ts persistence-catalog
+/**
+ * Records a Portable Context Handoff that transferred Session context from
+ * one harness to another over an inclusive DSH sequence range.
+ */
+'harness/context-handoff': {
+  /** Harness supplying the history. */
+  fromHarnessId: HarnessId
+  /** Harness receiving the history. */
+  toHarnessId: HarnessId
+  /** First inclusive DSH sequence covered by the handoff. */
+  coveredFromSeq: SessionSeq
+  /** Last inclusive DSH sequence covered by the handoff. */
+  coveredThroughSeq: SessionSeq
+  /** Estimated token size of the transferred context. */
+  estimatedTokens: number
+  /** Structured handoff summary digest. */
+  summaryDigest: string
+  /** Working-tree paths changed before the handoff. */
+  changedFiles: string[]
+}
+```
+
+Source: [`packages/harness/harness-registry/src/types.ts:64`](../packages/harness/harness-registry/src/types.ts)
+
+<a id="harnesspermission-mode--log-only"></a>
+
+#### `harness/permission-mode` — log-only
+
+```ts persistence-catalog
+/**
+ * Records a session-scoped harness permission-mode change.
+ */
+'harness/permission-mode': {
+  /** Permission mode in effect from this event forward. */
+  mode: HarnessPermissionMode
+}
+```
+
+Source: [`packages/harness/harness-registry/src/types.ts:83`](../packages/harness/harness-registry/src/types.ts)
+
+<a id="harnesssession-bound--log-only"></a>
+
+#### `harness/session-bound` — log-only
+
+```ts persistence-catalog
+/**
+ * Records a harness's native session binding for this Session, including
+ * the synchronized DSH sequence watermark and an adapter-private resume cursor.
+ */
+'harness/session-bound': {
+  /** Harness that owns the native session. */
+  harnessId: HarnessId
+  /** Harness-issued native session or thread id. */
+  nativeSessionId: string
+  /** Effective working directory when the binding was recorded. */
+  cwd: string
+  /** Permission mode in effect for the binding. */
+  permissionMode: string
+  /** DSH Session sequence through which the native session is synchronized. */
+  syncedThroughSeq: SessionSeq
+  /** Adapter-private resume cursor. */
+  resumeCursor?: JsonValue
+}
+```
+
+Source: [`packages/harness/harness-registry/src/types.ts:46`](../packages/harness/harness-registry/src/types.ts)
 
 ### `hook/*`
 
@@ -1407,6 +1484,14 @@ SHA-256: `1e0b0b66b6f0c53fc72e52289d06b4708d776f1ca9df4c86a22bff621d403cf0`
 
 `"aborted"`
 
+<a id="persistence-type-sha256-b9a1401aa49ecb0b46ce25e98329873b39638bc8efb293342a0bc64643bdfe0c"></a>
+
+### `"accept-edits"`
+
+SHA-256: `b9a1401aa49ecb0b46ce25e98329873b39638bc8efb293342a0bc64643bdfe0c`
+
+`"accept-edits"`
+
 <a id="persistence-type-sha256-05205074b24d8340cfd7995f6cb64779c7f1241490954700115601e264178877"></a>
 
 ### `"action-cards"`
@@ -1983,6 +2068,14 @@ SHA-256: `dd2780e7e07684332f7a9ab047237798d260e7eaffb1321cb38eca695d184c3d`
 
 `"fresh"`
 
+<a id="persistence-type-sha256-49c42e70a8ea6db822bdb600af1d967e0944d02b8e4777ee86f9af7580bc0cff"></a>
+
+### `"full-auto"`
+
+SHA-256: `49c42e70a8ea6db822bdb600af1d967e0944d02b8e4777ee86f9af7580bc0cff`
+
+`"full-auto"`
+
 <a id="persistence-type-sha256-b815d7b91cdd9fc6ccc7dcba05cfc5ce1d55fab5fc0c0801803cd3630cedb602"></a>
 
 ### `"goal"`
@@ -1998,6 +2091,30 @@ SHA-256: `b815d7b91cdd9fc6ccc7dcba05cfc5ce1d55fab5fc0c0801803cd3630cedb602`
 SHA-256: `237c004c73b6b288246816e0d7fde16e09c63a47aa3b1227383d7afe58666163`
 
 `"goal/change"`
+
+<a id="persistence-type-sha256-0692f6cb924a7cde5bc866f156989e4bdce0943fee2a203641396ce1ab4aa87b"></a>
+
+### `"harness/context-handoff"`
+
+SHA-256: `0692f6cb924a7cde5bc866f156989e4bdce0943fee2a203641396ce1ab4aa87b`
+
+`"harness/context-handoff"`
+
+<a id="persistence-type-sha256-ee7ecd436645d7cfb59328836ae3c4ceddd25ef6ad7b2405fabf37f7641e1373"></a>
+
+### `"harness/permission-mode"`
+
+SHA-256: `ee7ecd436645d7cfb59328836ae3c4ceddd25ef6ad7b2405fabf37f7641e1373`
+
+`"harness/permission-mode"`
+
+<a id="persistence-type-sha256-e9629b2cf58c8568339d18f4c0f021b47d8c1139169f3f18ef74fe97b53af718"></a>
+
+### `"harness/session-bound"`
+
+SHA-256: `e9629b2cf58c8568339d18f4c0f021b47d8c1139169f3f18ef74fe97b53af718`
+
+`"harness/session-bound"`
 
 <a id="persistence-type-sha256-dbdafceb9a900183cccc80596498d386f3bf7bddead2b8cfde68453aa4739edc"></a>
 
@@ -2348,6 +2465,14 @@ SHA-256: `234142ee4f996f38cc9fa3b8b3e3de29b03c9aefe5ebf6c224eddd564505aa85`
 SHA-256: `ae63d9d1080ed8945031594d93f8d96651d7101b848719cc3e1475875cd3d649`
 
 `"permission/preset"`
+
+<a id="persistence-type-sha256-a52650126d512f287418a6691e22afeef590ce6a226d7b5098846f38c546a055"></a>
+
+### `"plan"`
+
+SHA-256: `a52650126d512f287418a6691e22afeef590ce6a226d7b5098846f38c546a055`
+
+`"plan"`
 
 <a id="persistence-type-sha256-0fe52387f65052702ed9d7cd59db826468936595d1b3eec207e7a823adc719db"></a>
 
@@ -2788,6 +2913,14 @@ SHA-256: `0a8a062bc9c3c0d97fd97742262f2ea53dd32297f834e81114870d38ac3dc6da`
 SHA-256: `511801b0a6470d98566e8385d3dffddb2b67f79fcf73ed6056f46c3cc0a245a7`
 
 `"success"`
+
+<a id="persistence-type-sha256-9011b3fb5927f982492c3e20de87783d4c2f8165d7a6a59fc64068ca810a7775"></a>
+
+### `"supervised"`
+
+SHA-256: `9011b3fb5927f982492c3e20de87783d4c2f8165d7a6a59fc64068ca810a7775`
+
+`"supervised"`
 
 <a id="persistence-type-sha256-8af841fc9b265ade3441caf9fe40dd24db24226befba48150e6d0eeccc1389c3"></a>
 
@@ -3888,6 +4021,26 @@ Sources: [`packages/goal/goal/src/domain.ts:24`](../packages/goal/goal/src/domai
 | `roundsStarted` | required | `number` |
 | `updatedAt` | required | `number` |
 | `version` | required | `1` |
+
+<a id="persistence-type-sha256-98abc082297e89c5ba39922eabae0ab8ac294b0b66b72f28049526598260bd3b"></a>
+
+<a id="persistence-type-harnesspermissionmode"></a>
+
+<a id="persistence-type-packagesharnessharness-registrysrctypestsharnesspermissionmode"></a>
+
+### `HarnessPermissionMode`
+
+SHA-256: `98abc082297e89c5ba39922eabae0ab8ac294b0b66b72f28049526598260bd3b`
+
+Sources: [`packages/harness/harness-registry/src/types.ts:18`](../packages/harness/harness-registry/src/types.ts)
+
+One of:
+
+- `"accept-edits"`
+- `"full-auto"`
+- `"plan"`
+- `"read-only"`
+- `"supervised"`
 
 <a id="persistence-type-sha256-80182de7c81ace88aba710f01dd7c66e10412a5e42645fe11d647c8eb237f3b2"></a>
 
@@ -5819,6 +5972,8 @@ Array of `number`.
 
 <a id="persistence-type-goalid"></a>
 
+<a id="persistence-type-harnessid"></a>
+
 <a id="persistence-type-jobid"></a>
 
 <a id="persistence-type-messagefeedbackversion"></a>
@@ -5842,6 +5997,8 @@ Array of `number`.
 <a id="persistence-type-packagesfeedbackmessage-feedbacksrctypestsmessagefeedbackversion"></a>
 
 <a id="persistence-type-packagesgoalgoalsrctypestsgoalid"></a>
+
+<a id="persistence-type-packagesharnessharness-registrysrctypestsharnessid"></a>
 
 <a id="persistence-type-packagesinteractionaction-cardssrctypestsactioncardid"></a>
 
@@ -5907,7 +6064,7 @@ Array of `number`.
 
 SHA-256: `4cd48f3e5108bd6ebedf7301c3638839b8b2b9db8dbd493974177fbdeb91a01b`
 
-Sources: [`packages/api/session-controller/src/types.ts:321`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:23`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/interaction/action-cards/src/types.ts:12`](../packages/interaction/action-cards/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/interaction/user-approval/src/types.ts:17`](../packages/interaction/user-approval/src/types.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
+Sources: [`packages/api/session-controller/src/types.ts:321`](../packages/api/session-controller/src/types.ts) · [`packages/attachment/attachment/src/brand.ts:6`](../packages/attachment/attachment/src/brand.ts) · [`packages/compaction/compaction/src/brand.ts:4`](../packages/compaction/compaction/src/brand.ts) · [`packages/core/session/src/types.ts:23`](../packages/core/session/src/types.ts) · [`packages/experimental/webhook/src/brand.ts:12`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:6`](../packages/experimental/webhook/src/brand.ts) · [`packages/experimental/webhook/src/brand.ts:9`](../packages/experimental/webhook/src/brand.ts) · [`packages/feedback/message-feedback/src/types.ts:14`](../packages/feedback/message-feedback/src/types.ts) · [`packages/goal/goal/src/types.ts:17`](../packages/goal/goal/src/types.ts) · [`packages/harness/harness-registry/src/types.ts:15`](../packages/harness/harness-registry/src/types.ts) · [`packages/interaction/action-cards/src/types.ts:12`](../packages/interaction/action-cards/src/types.ts) · [`packages/interaction/commands/src/brand.ts:22`](../packages/interaction/commands/src/brand.ts) · [`packages/interaction/user-approval/src/types.ts:17`](../packages/interaction/user-approval/src/types.ts) · [`packages/jobs/jobs/src/brand.ts:9`](../packages/jobs/jobs/src/brand.ts) · [`packages/llm/llm-retry/src/brand.ts:4`](../packages/llm/llm-retry/src/brand.ts) · [`packages/llm/llm/src/brand.ts:16`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:31`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:43`](../packages/llm/llm/src/brand.ts) · [`packages/llm/llm/src/brand.ts:67`](../packages/llm/llm/src/brand.ts) · [`packages/schedule/schedule/src/types.ts:14`](../packages/schedule/schedule/src/types.ts) · [`packages/session/session-title/src/types.ts:17`](../packages/session/session-title/src/types.ts) · [`packages/team/agent-team/src/types.ts:20`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:32`](../packages/team/agent-team/src/types.ts) · [`packages/team/agent-team/src/types.ts:8`](../packages/team/agent-team/src/types.ts) · [`packages/workflow/workflow/src/types.ts:14`](../packages/workflow/workflow/src/types.ts)
 
 `string`
 
@@ -6249,6 +6406,24 @@ SHA-256: `df843efd87c78cf8de98f8e0d0216956cd568d0d0e56a22c853663e274aa1a18`
 
 Array of [`{ capturedFormatVersion?, capturedThroughSeq, compacted, inputIndex, … }`](#persistence-type-sha256-4f91f187baeabef5c7950c4780d31bbe39f3345dff591a6cf26ac7e135ac1cf4).
 
+<a id="persistence-type-sha256-78cafbadcd0b576a313a6c066d3344b0251beff8bec886fc70391903c3e1f47f"></a>
+
+### `{ changedFiles, coveredFromSeq, coveredThroughSeq, estimatedTokens, … }`
+
+SHA-256: `78cafbadcd0b576a313a6c066d3344b0251beff8bec886fc70391903c3e1f47f`
+
+Sources: [`packages/harness/harness-registry/src/types.ts:64`](../packages/harness/harness-registry/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `changedFiles` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
+| `coveredFromSeq` | required | `number` |
+| `coveredThroughSeq` | required | `number` |
+| `estimatedTokens` | required | `number` |
+| `fromHarnessId` | required | `string` |
+| `summaryDigest` | required | `string` |
+| `toHarnessId` | required | `string` |
+
 <a id="persistence-type-sha256-0e10d7c096b47e61defe372a5fc8bd37d835199410eac44367f95c45082498bd"></a>
 
 ### `{ childCreatedAt, childId, label, mode, … }`
@@ -6528,6 +6703,23 @@ Sources: [`packages/session/working-directory/src/index.ts:71`](../packages/sess
 |---|---|---|
 | `cwd` | required | `string` |
 | `environment` | optional | [`{ cwd, id }`](#persistence-type-sha256-f4c87ddbba2ef55c4a7d7beded7c205ab0ee9c346785b4030b795f32bdcd2577) |
+
+<a id="persistence-type-sha256-5e6c45a3885bb957abe311d330ebf5d7d13efe6fed6698e08a06dbe7db63cdc0"></a>
+
+### `{ cwd, harnessId, nativeSessionId, permissionMode, … }`
+
+SHA-256: `5e6c45a3885bb957abe311d330ebf5d7d13efe6fed6698e08a06dbe7db63cdc0`
+
+Sources: [`packages/harness/harness-registry/src/types.ts:46`](../packages/harness/harness-registry/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `cwd` | required | `string` |
+| `harnessId` | required | `string` |
+| `nativeSessionId` | required | `string` |
+| `permissionMode` | required | `string` |
+| `resumeCursor` | optional | [`JsonValue`](#persistence-type-sha256-c592ce75aab73fcab19c1d7845684c72cf402b78d2e1f2833a58ecf9f3598ed6) |
+| `syncedThroughSeq` | required | `number` |
 
 <a id="persistence-type-sha256-f4c87ddbba2ef55c4a7d7beded7c205ab0ee9c346785b4030b795f32bdcd2577"></a>
 
@@ -8581,6 +8773,18 @@ Sources: [`packages/team/agent-team/src/types.ts:185`](../packages/team/agent-te
 | `teamId` | required | `string` |
 | `version` | required | `2` |
 
+<a id="persistence-type-sha256-73fd5eefeecda8f025ace144e5396dca997e0253e277a6f505d72a169146ad96"></a>
+
+### `{ mode }`
+
+SHA-256: `73fd5eefeecda8f025ace144e5396dca997e0253e277a6f505d72a169146ad96`
+
+Sources: [`packages/harness/harness-registry/src/types.ts:83`](../packages/harness/harness-registry/src/types.ts)
+
+| Property | Presence | Type |
+|---|---|---|
+| `mode` | required | [`HarnessPermissionMode`](#persistence-type-sha256-98abc082297e89c5ba39922eabae0ab8ac294b0b66b72f28049526598260bd3b) |
+
 <a id="persistence-type-sha256-9890113e97dd3541787bfe6704f2b223d3a890b5325ca0acae2b0398909b413e"></a>
 
 ### `{ mode, source? }`
@@ -9152,6 +9356,54 @@ SHA-256: `763c8a20af487263a0080548274f7437ef4a86e0ba8769127d1ced10a72c664d`
 | `seq` | required | `number` |
 | `time` | required | `number` |
 | `type` | required | `"goal/change"` |
+
+<a id="persistence-type-sha256-90db946ea9c65efc828ef0d333e4ec6d909cdbcf80ddb2f87a84a5b332b4425d"></a>
+
+<a id="persistence-type-eventharnesscontext-handoff"></a>
+
+### `{ type: "harness/context-handoff" }`
+
+SHA-256: `90db946ea9c65efc828ef0d333e4ec6d909cdbcf80ddb2f87a84a5b332b4425d`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`{ changedFiles, coveredFromSeq, coveredThroughSeq, estimatedTokens, … }`](#persistence-type-sha256-78cafbadcd0b576a313a6c066d3344b0251beff8bec886fc70391903c3e1f47f) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"harness/context-handoff"` |
+
+<a id="persistence-type-sha256-d8f3a620597325f53f0f90cebcfb7c93842787325ac04d1fe08b47e1197f33d9"></a>
+
+<a id="persistence-type-eventharnesspermission-mode"></a>
+
+### `{ type: "harness/permission-mode" }`
+
+SHA-256: `d8f3a620597325f53f0f90cebcfb7c93842787325ac04d1fe08b47e1197f33d9`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`{ mode }`](#persistence-type-sha256-73fd5eefeecda8f025ace144e5396dca997e0253e277a6f505d72a169146ad96) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"harness/permission-mode"` |
+
+<a id="persistence-type-sha256-3e1bde4f33c920eb937ce21f065b887d885ae4330dddf953f25981226341aa64"></a>
+
+<a id="persistence-type-eventharnesssession-bound"></a>
+
+### `{ type: "harness/session-bound" }`
+
+SHA-256: `3e1bde4f33c920eb937ce21f065b887d885ae4330dddf953f25981226341aa64`
+
+| Property | Presence | Type |
+|---|---|---|
+| `data` | required | [`{ cwd, harnessId, nativeSessionId, permissionMode, … }`](#persistence-type-sha256-5e6c45a3885bb957abe311d330ebf5d7d13efe6fed6698e08a06dbe7db63cdc0) |
+| `ignorable` | optional | `true` |
+| `seq` | required | `number` |
+| `time` | required | `number` |
+| `type` | required | `"harness/session-bound"` |
 
 <a id="persistence-type-sha256-8a6e1ec9e8db346b0e02f027db73c07a94f067a26d40c1aef1abd09c47ce7ba0"></a>
 
