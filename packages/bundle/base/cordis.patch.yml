@@ -404,6 +404,9 @@
     - id: tool-agent-team
       name: '@deepseek-ai/dsh-tool-agent-team'
 
+    - id: collab-worktree-lanes
+      name: '@deepseek-ai/dsh-collab-worktree-lanes'
+
     - id: subagent-spawn-in-process
       name: '@deepseek-ai/dsh-subagent-spawn-in-process'
       config:

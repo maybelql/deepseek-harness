@@ -533,6 +533,7 @@
     { "path": "./packages/session/working-directory" },
     { "path": "./packages/experimental/sandbox-policy-git" },
     { "path": "./packages/experimental/worktree" },
+    { "path": "./packages/collab/collab-worktree-lanes" },
     { "path": "./packages/experimental/tool-worktree" },
     { "path": "./packages/experimental/environment" },
     { "path": "./packages/experimental/environment-local" },

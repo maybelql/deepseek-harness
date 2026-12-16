@@ -92,6 +92,8 @@
 | `event:working-directory/change` | event | `124aa62078ca3311353b39cc3bf6c75da281338be6bbf672f8b361d828cddca3` | [`{ type: "working-directory/change" }`](#persistence-type-sha256-124aa62078ca3311353b39cc3bf6c75da281338be6bbf672f8b361d828cddca3) |
 | `event:workspace-root/change` | event | `0eaf45700718a7f5e36eca4a48a4921912005b28785bb41e57121bffccfe18b4` | [`{ type: "workspace-root/change" }`](#persistence-type-sha256-0eaf45700718a7f5e36eca4a48a4921912005b28785bb41e57121bffccfe18b4) |
 | `event:workspace/changes` | event | `e308ccf867a5398e316e0af8cb6ce238a8d33a63b9b384c8250a686786285f72` | [`{ type: "workspace/changes" }`](#persistence-type-sha256-e308ccf867a5398e316e0af8cb6ce238a8d33a63b9b384c8250a686786285f72) |
+| `event:worktree/checkpoint` | event | `73d4e996bf5f133ab558588bbe0b468c169d1aae8b8e4fd8ee8a8480e87f7d8d` | [`{ type: "worktree/checkpoint" }`](#persistence-type-sha256-73d4e996bf5f133ab558588bbe0b468c169d1aae8b8e4fd8ee8a8480e87f7d8d) |
+| `event:worktree/lane-bound` | event | `0788cbf493aef63da8c2972c7e45998349bcd5560858942545059ffb56dcb817` | [`{ type: "worktree/lane-bound" }`](#persistence-type-sha256-0788cbf493aef63da8c2972c7e45998349bcd5560858942545059ffb56dcb817) |
 
 ## 事件信封
 
@@ -1473,6 +1475,47 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
 ```
 
 来源：[`packages/session/working-directory/src/index.ts:71`](../packages/session/working-directory/src/index.ts)
+
+### `worktree/*`
+
+<a id="worktreecheckpoint--log-only"></a>
+
+#### `worktree/checkpoint` — log-only
+
+```ts persistence-catalog
+/** A hidden Git ref checkpoint captured the lane working tree at the end of a turn. */
+'worktree/checkpoint': {
+  laneId: string
+  turn: number
+  refName: string
+  commitSha: string
+  filesChanged: number
+  insertions: number
+  deletions: number
+}
+```
+
+来源：[`packages/collab/collab-worktree-lanes/src/types.ts:160`](../packages/collab/collab-worktree-lanes/src/types.ts)
+
+<a id="worktreelane-bound--log-only"></a>
+
+#### `worktree/lane-bound` — log-only
+
+```ts persistence-catalog
+/** A Session was bound to an isolated Git worktree lane. */
+'worktree/lane-bound': {
+  laneId: string
+  repositoryRoot: string
+  worktreePath: string
+  branch: string
+  baseBranch: string
+  baseCommit: string
+  sharedDeps: string[]
+  access: 'write' | 'read-only'
+}
+```
+
+来源：[`packages/collab/collab-worktree-lanes/src/types.ts:149`](../packages/collab/collab-worktree-lanes/src/types.ts)
 
 ## 已解析的持久化类型
 
@@ -3363,6 +3406,30 @@ SHA-256: `a3edd1efd1fef21b72c55e213c8a8b24196b091abde2b89db52be0b2aaae3cfa`
 SHA-256: `8e8155594e07812356b67d732196dda894b0f9c91a5969d51612cf490b0a016d`
 
 `"workspace/changes"`
+
+<a id="persistence-type-sha256-2c6e91bf9d3e8596702f2aaec065d79a3bf8123a02cb90acd827519010d89029"></a>
+
+### `"worktree/checkpoint"`
+
+SHA-256: `2c6e91bf9d3e8596702f2aaec065d79a3bf8123a02cb90acd827519010d89029`
+
+`"worktree/checkpoint"`
+
+<a id="persistence-type-sha256-91c29936ca0202ba684748c650ac23cd83839d7080ea0185d209f9ae54458c88"></a>
+
+### `"worktree/lane-bound"`
+
+SHA-256: `91c29936ca0202ba684748c650ac23cd83839d7080ea0185d209f9ae54458c88`
+
+`"worktree/lane-bound"`
+
+<a id="persistence-type-sha256-18ecff74ae9ce1a1b76d9eff9339b5c273d3aefbc4db31dca30c43b9cd3c5b0f"></a>
+
+### `"write"`
+
+SHA-256: `18ecff74ae9ce1a1b76d9eff9339b5c273d3aefbc4db31dca30c43b9cd3c5b0f`
+
+`"write"`
 
 <a id="persistence-type-sha256-93d38436347f67c9022aacbc4472e283d722bcab8eb73fc376aaf7b6a6b9fb35"></a>
 
@@ -6171,6 +6238,17 @@ SHA-256: `9947aa5938fe19a895298da412917acbf9ffb5093a73ab8baa257e6ae9e63a07`
 - [`{ compactionId, llmStreamCall, maxTokens?, model, … }`](#persistence-type-sha256-a99ec0993c62c058e50af9f68922202a3b54f5e259bc2abf1915a73381d2316d)
 - [`{ compactionId, maxTokens?, model, provider, … }`](#persistence-type-sha256-576a2de8355eb09850963ff5953420b172e274d9283666eb7d889097db120796)
 
+<a id="persistence-type-sha256-abf08fcb7fdc2d9a75c2a1770ff5f99647037bfcfce97c12339b81d123176691"></a>
+
+### `union (2 variants)`
+
+SHA-256: `abf08fcb7fdc2d9a75c2a1770ff5f99647037bfcfce97c12339b81d123176691`
+
+以下类型之一：
+
+- `"read-only"`
+- `"write"`
+
 <a id="persistence-type-sha256-5776e5553ff2dfe3f5bc202dbb1e7c9f93e35a531aebb7764c23b2b6153b2ccc"></a>
 
 <a id="persistence-type-sessioneventenvelope"></a>
@@ -6281,6 +6359,25 @@ SHA-256: `bbc5696e3f13c758237b316e3cf08cda0b9fd51ffe672539883457769faa185d`
 SHA-256: `b1664fa89f8eab49a14e7e3168d8bc4da4aa9fd76332f6c4a053d839e5276ae7`
 
 `unknown`（不透明） 的数组。
+
+<a id="persistence-type-sha256-7de711ded4b2d592df2d5a4e9e0a3afa692037a198e5f585af93a0276982e53a"></a>
+
+### `{ access, baseBranch, baseCommit, branch, … }`
+
+SHA-256: `7de711ded4b2d592df2d5a4e9e0a3afa692037a198e5f585af93a0276982e53a`
+
+来源：[`packages/collab/collab-worktree-lanes/src/types.ts:149`](../packages/collab/collab-worktree-lanes/src/types.ts)
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `access` | 必需 | [`union (2 variants)`](#persistence-type-sha256-abf08fcb7fdc2d9a75c2a1770ff5f99647037bfcfce97c12339b81d123176691) |
+| `baseBranch` | 必需 | `string` |
+| `baseCommit` | 必需 | `string` |
+| `branch` | 必需 | `string` |
+| `laneId` | 必需 | `string` |
+| `repositoryRoot` | 必需 | `string` |
+| `sharedDeps` | 必需 | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
+| `worktreePath` | 必需 | `string` |
 
 <a id="persistence-type-sha256-20a57544bbf204dacd1ae6beb2ab29444365c3c869f2afdf489dcdcbc3d9c8c5"></a>
 
@@ -6596,6 +6693,24 @@ SHA-256: `5b6fb1f226ff56402db08a6aae82af76100b14056271875f69ec526a1ae05d51`
 | `kind` | 必需 | [`union (2 variants)`](#persistence-type-sha256-1ab2ef1296f157ba96998f179bb5daa9d21a82480da2901127aeab2730797c92) |
 | `sourceEventSeq` | 可选 | `number` |
 | `text` | 可选 | `string` |
+
+<a id="persistence-type-sha256-88ab718d55d84b54311626413fafed8f26e382703afd34af86bd02e41f64293f"></a>
+
+### `{ commitSha, deletions, filesChanged, insertions, … }`
+
+SHA-256: `88ab718d55d84b54311626413fafed8f26e382703afd34af86bd02e41f64293f`
+
+来源：[`packages/collab/collab-worktree-lanes/src/types.ts:160`](../packages/collab/collab-worktree-lanes/src/types.ts)
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `commitSha` | 必需 | `string` |
+| `deletions` | 必需 | `number` |
+| `filesChanged` | 必需 | `number` |
+| `insertions` | 必需 | `number` |
+| `laneId` | 必需 | `string` |
+| `refName` | 必需 | `string` |
+| `turn` | 必需 | `number` |
 
 <a id="persistence-type-sha256-ca59530d1a4f3e191b4032bc4a20eded0d827db8b5a7efb27b3af9e9b456c6f2"></a>
 
@@ -10253,6 +10368,38 @@ SHA-256: `e308ccf867a5398e316e0af8cb6ce238a8d33a63b9b384c8250a686786285f72`
 | `seq` | 必需 | `number` |
 | `time` | 必需 | `number` |
 | `type` | 必需 | `"workspace/changes"` |
+
+<a id="persistence-type-sha256-73d4e996bf5f133ab558588bbe0b468c169d1aae8b8e4fd8ee8a8480e87f7d8d"></a>
+
+<a id="persistence-type-eventworktreecheckpoint"></a>
+
+### `{ type: "worktree/checkpoint" }`
+
+SHA-256: `73d4e996bf5f133ab558588bbe0b468c169d1aae8b8e4fd8ee8a8480e87f7d8d`
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `data` | 必需 | [`{ commitSha, deletions, filesChanged, insertions, … }`](#persistence-type-sha256-88ab718d55d84b54311626413fafed8f26e382703afd34af86bd02e41f64293f) |
+| `ignorable` | 可选 | `true` |
+| `seq` | 必需 | `number` |
+| `time` | 必需 | `number` |
+| `type` | 必需 | `"worktree/checkpoint"` |
+
+<a id="persistence-type-sha256-0788cbf493aef63da8c2972c7e45998349bcd5560858942545059ffb56dcb817"></a>
+
+<a id="persistence-type-eventworktreelane-bound"></a>
+
+### `{ type: "worktree/lane-bound" }`
+
+SHA-256: `0788cbf493aef63da8c2972c7e45998349bcd5560858942545059ffb56dcb817`
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `data` | 必需 | [`{ access, baseBranch, baseCommit, branch, … }`](#persistence-type-sha256-7de711ded4b2d592df2d5a4e9e0a3afa692037a198e5f585af93a0276982e53a) |
+| `ignorable` | 可选 | `true` |
+| `seq` | 必需 | `number` |
+| `time` | 必需 | `number` |
+| `type` | 必需 | `"worktree/lane-bound"` |
 
 <a id="persistence-type-sha256-0aa62ab51b36c0e64b134bd03ba8725d758744180a1a447da49beaad194f219f"></a>
 

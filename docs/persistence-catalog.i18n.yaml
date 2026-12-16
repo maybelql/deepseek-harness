@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: c5024277431b327b
-  zh: 81525e4a6fd96415
+  en: 8967689f62736a46
+  zh: 2d566dce0933e10f
 /session-persistence-event-catalog/event-envelope:
   en: 04b0e0908408cabe
   zh: fccca1b7368f1900
@@ -332,6 +332,15 @@
 /session-persistence-event-catalog/events/workspace-root/workspace-root-change-log-only:
   en: 1e295256103cf5a2
   zh: ccb2e1898620f364
+/session-persistence-event-catalog/events/worktree:
+  en: 0df719c5dc087260
+  zh: 0df719c5dc087260
+/session-persistence-event-catalog/events/worktree/worktree-checkpoint-log-only:
+  en: b41ea1afd255c6a8
+  zh: 4be9d883edd3561d
+/session-persistence-event-catalog/events/worktree/worktree-lane-bound-log-only:
+  en: 1a8636c6ab29a043
+  zh: 61ecef181e201866
 /session-persistence-event-catalog/resolved-persistence-types:
   en: 3493ecf0993e5397
   zh: ec95688f593a4ed4
@@ -1038,8 +1047,17 @@
   en: a529f422b9889f7d
   zh: a529f422b9889f7d
 /session-persistence-event-catalog/resolved-persistence-types/workspace-changes:
-  en: 2ccca267c17d621a
-  zh: 2ccca267c17d621a
+  en: 7119e7b5efc3cc2b
+  zh: 7119e7b5efc3cc2b
+/session-persistence-event-catalog/resolved-persistence-types/worktree-checkpoint:
+  en: e0bbefe35b787bd9
+  zh: e0bbefe35b787bd9
+/session-persistence-event-catalog/resolved-persistence-types/worktree-lane-bound:
+  en: df15a3d4563a9eb3
+  zh: df15a3d4563a9eb3
+/session-persistence-event-catalog/resolved-persistence-types/write:
+  en: c1d8d0f470a82b1d
+  zh: c1d8d0f470a82b1d
 /session-persistence-event-catalog/resolved-persistence-types/0:
   en: 8d5ca18b2abcd40e
   zh: 8d5ca18b2abcd40e
@@ -1497,8 +1515,11 @@
   en: 4318d8c6211d4e95
   zh: d08f3f8c11c32506
 /session-persistence-event-catalog/resolved-persistence-types/union-2-variants~5:
-  en: 5a1af9849b0967ea
-  zh: 1085d793bbc47360
+  en: 9b615ef2666b8884
+  zh: a63b3b61c76e7c75
+/session-persistence-event-catalog/resolved-persistence-types/union-2-variants~6:
+  en: 7afa43fc733f28b3
+  zh: f711d9c2ffc66fd5
 /session-persistence-event-catalog/resolved-persistence-types/union-3-variants:
   en: ab07ee7c506483d4
   zh: 299e31a106d93dfe
@@ -1524,8 +1545,11 @@
   en: 4676bed983bd5a2f
   zh: 6841261163f71033
 /session-persistence-event-catalog/resolved-persistence-types/unknown~3:
-  en: a74e3dfa51c987af
-  zh: 6c3c87974d7a7260
+  en: ffd541c202c67bc5
+  zh: fb30c4585599fb99
+/session-persistence-event-catalog/resolved-persistence-types/access-basebranch-basecommit-branch:
+  en: 7606e8d94d50e37a
+  zh: fb3fe41df3b9134f
 /session-persistence-event-catalog/resolved-persistence-types/active~2:
   en: 9b1052ccb6ac9048
   zh: 7232a791aad84083
@@ -1590,8 +1614,11 @@
   en: fde0088774469c69
   zh: 0b94de00f3382c39
 /session-persistence-event-catalog/resolved-persistence-types/commandid-kind-sourceeventseq-text:
-  en: 87b03e1c73d2a326
-  zh: d7b9f06863cad891
+  en: a4ca25651bcdd607
+  zh: 471954d8015f205e
+/session-persistence-event-catalog/resolved-persistence-types/commitsha-deletions-fileschanged-insertions:
+  en: 8d69ac83b37fbb03
+  zh: 6b640f79d14b3de2
 /session-persistence-event-catalog/resolved-persistence-types/compactionid-error-sourcecommandid-turn:
   en: 96152fe81878819f
   zh: 4500b4175f1a75f1
@@ -2415,8 +2442,14 @@
   en: eb1c751dd70ea410
   zh: ac0e6932e0898c98
 /session-persistence-event-catalog/resolved-persistence-types/type-workspace-changes:
-  en: 411ecd58c4405c8a
-  zh: e53709d457a1f118
+  en: 7625ecac3646e0bd
+  zh: 75974fd24d4269a0
+/session-persistence-event-catalog/resolved-persistence-types/type-worktree-checkpoint:
+  en: a905ff005fa82ce1
+  zh: 6bf57021cc46f6f6
+/session-persistence-event-catalog/resolved-persistence-types/type-worktree-lane-bound:
+  en: d3fa9b56de7027dc
+  zh: 24eaa0a77d9b1724
 /session-persistence-event-catalog/resolved-persistence-types/section:
   en: b73ac96bf7914e40
   zh: bf5e6f38e031c8cc
