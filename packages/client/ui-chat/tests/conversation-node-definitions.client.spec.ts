@@ -23,6 +23,7 @@ import { commandDefinition } from '../src/client/conversation-nodes/command.ts'
 import { compactionDefinition } from '../src/client/conversation-nodes/compaction.ts'
 import { unknownFallbackDefinition } from '../src/client/conversation-nodes/fallback.ts'
 import { nextStepInboxDefinition, nextTurnInboxDefinition } from '../src/client/conversation-nodes/inbox.ts'
+import { harnessHandoffDefinition } from '../src/client/conversation-nodes/harness-handoff.ts'
 import { inheritedHistoryDefinition } from '../src/client/conversation-nodes/inherited-history.ts'
 import { developerMessageDefinition, messageDefinition } from '../src/client/conversation-nodes/message.ts'
 import { inspectRequestPrompt } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -51,6 +52,7 @@ const DEFINITIONS: readonly ConversationNodeDefinition[] = [
   commandDefinition,
   compactionDefinition,
   inheritedHistoryDefinition,
+  harnessHandoffDefinition,
   retryDefinition,
   turnErrorDefinition,
   turnMaxTokensDefinition,
@@ -238,6 +240,56 @@ function toolResult(callId: string, text: string, isError = false) {
     isError,
   }
 }
+
+
+describe('harness context handoff Definition', () => {
+  it('renders each handoff event as its own timeline banner outside turn process folding', () => {
+    const value = assembler([
+      at(3, 'harness/context-handoff', {
+        fromHarnessId: 'antigravity',
+        toHarnessId: 'codex',
+        coveredFromSeq: 0,
+        coveredThroughSeq: 2,
+        estimatedTokens: 4_200,
+        summaryDigest: 'Digest text',
+        changedFiles: ['src/a.ts'],
+      }),
+    ])
+    const banner = node(snapshot(value), 'harness-handoff')
+    expect(banner?.anchorSeq).toBe(3)
+    expect(banner?.groupTree).toBe('turn')
+    expect(banner?.data).toEqual({
+      kind: 'harness-handoff',
+      seq: 3,
+      time: 1_700_000_000_003,
+      fromHarnessId: 'antigravity',
+      toHarnessId: 'codex',
+      coveredFromSeq: 0,
+      coveredThroughSeq: 2,
+      estimatedTokens: 4_200,
+      summaryDigest: 'Digest text',
+      changedFiles: ['src/a.ts'],
+    })
+  })
+
+  it('rejects a start match whose event is not a handoff', () => {
+    expect(() => harnessHandoffDefinition.start?.(null as never, {
+      event: at(1, 'turn/start', { turn: 1 }).event,
+      role: 'start',
+      location: { kind: 'unresolved' },
+    } as never)).toThrow('harness-handoff start requires harness/context-handoff')
+  })
+
+  it('keeps state on unrelated updates and omits a node without start state', () => {
+    const context = { state: undefined } as never
+    expect(harnessHandoffDefinition.buildViewNode?.(context)).toBeNull()
+    const state = {
+      kind: 'harness-handoff' as const, seq: 1, time: 1, fromHarnessId: 'a', toHarnessId: 'b',
+      coveredFromSeq: 0, coveredThroughSeq: 0, estimatedTokens: 1, summaryDigest: 'x', changedFiles: [],
+    }
+    expect(harnessHandoffDefinition.update?.({ state } as never, {} as never)).toBe(state)
+  })
+})
 
 describe('built-in conversation node Definitions', () => {
   it.each(['replay', 'live', 'prepend'] as const)('shows ordinary Context and developer tool changes in Chat order (%s)', (mode) => {

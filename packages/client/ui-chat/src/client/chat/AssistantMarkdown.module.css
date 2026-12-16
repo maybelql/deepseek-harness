@@ -6,6 +6,16 @@
    margin (figma 43:32997) — separate from the body's internal gap so the
    footer spacing stays fixed when the body is a single block. */
 
+.harnessBadgeRow {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.harnessBadge {
+  flex: 0 0 auto;
+}
+
 .root {
   display: flex;
   flex-direction: column;

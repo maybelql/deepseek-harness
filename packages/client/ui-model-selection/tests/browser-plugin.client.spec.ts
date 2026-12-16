@@ -300,6 +300,33 @@ describe('ui-model-selection dual entry', () => {
     }
   })
 
+
+  it('exposes harness groups with localized default labels and fixed ordering in the popup', async () => {
+    const b = await bench('zh')
+    try {
+      b.setGroups([
+        { id: 'harness:codex', name: 'Codex', models: [{ id: '@default', name: 'Default' }] },
+        { id: 'harness:custom', name: 'harness:custom', models: [{ id: 'custom', name: 'Custom' }] },
+        { id: 'harness:antigravity', name: 'Antigravity', models: [{ id: '@default', name: 'Default' }] },
+        { id: 'external', name: 'External Provider', models: [{ id: 'ext', name: 'External' }] },
+      ])
+      b.remote.emit('llm/adapters-updated', [])
+      b.mint('s1')
+      const options = await b.popup().options(projection('s1'), new AbortController().signal)
+      expect(options.map(option => [option.group?.label, option.label])).toEqual([
+        ['Antigravity', 'Default'],
+        ['Codex', 'Default'],
+        ['custom', 'Custom'],
+        ['External Provider', 'External'],
+      ])
+      const chosen = options.find(option => option.group?.label === 'Antigravity')!
+      await b.popup().onSelect(chosen, projection('s1'))
+      expect(b.lastSelection()).toMatchObject({ provider: 'harness:antigravity', model: '@default' })
+    } finally {
+      await b.ctx.fiber.dispose()
+    }
+  })
+
   it('a seat selection is the current the popup marks active next — one shared state', async () => {
     const b = await bench()
     b.mint('s1')

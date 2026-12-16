@@ -46,6 +46,10 @@
   cursor: default;
 }
 
+.harnessBadge {
+  flex: 0 0 auto;
+}
+
 .triggerLabel {
   min-width: 0;
   overflow: hidden;

@@ -4,6 +4,7 @@ import { registerChatConversationView } from './chat-snapshot-builder.ts'
 import { registerCommandConversationNode } from './command.ts'
 import { registerCompactionConversationNode } from './compaction.ts'
 import { registerUnknownConversationFallback } from './fallback.ts'
+import { registerHarnessHandoffConversationNode } from './harness-handoff.ts'
 import { registerInboxConversationNodes } from './inbox.ts'
 import { registerInheritedHistoryConversationNode } from './inherited-history.ts'
 import { registerMessageConversationNode } from './message.ts'
@@ -30,6 +31,7 @@ export function registerConversationNodes(ctx: Context): void {
   registerCommandConversationNode(ctx)
   registerCompactionConversationNode(ctx)
   registerInheritedHistoryConversationNode(ctx)
+  registerHarnessHandoffConversationNode(ctx)
   registerRetryConversationNode(ctx)
   registerTurnErrorConversationNode(ctx)
   registerTurnMaxTokensConversationNode(ctx)

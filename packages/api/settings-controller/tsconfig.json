@@ -11,6 +11,7 @@
     { "path": "../../util/brand" },
     { "path": "../../llm/llm" },
     { "path": "../../core/agent-default-model" },
+    { "path": "../../harness/harness-registry" },
     {
       "path": "../../../vendor/cordis"
     },

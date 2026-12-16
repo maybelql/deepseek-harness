@@ -1225,3 +1225,84 @@ it('dismisses contributed options with focus on the trigger before opening anoth
   })
   expect(screen.queryByRole('menu')).toBeNull()
 })
+
+describe('ModelSelect harness providers', () => {
+  it('orders harness groups after DeepSeek in fixed order and before other providers', () => {
+    const groups = [
+      'harness:claude', 'custom', 'deepseek-official', 'harness:antigravity',
+      'harness:other', 'harness:codex', 'deepseek-account',
+    ].map(id => ({ id, name: id, models: [{ id: 'm', name: `${id}-m` }] }))
+    const directory = createSnapshotStore<ModelDirectoryState>(state({ current: null, groups }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available
+      directory={directory} load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} />)
+    fireEvent.click(screen.getByRole('button', { name: '请选择模型' }))
+    expect(screen.getAllByRole('menuitemradio').map(row => row.textContent)).toEqual([
+      'deepseek-account-m', 'deepseek-official-m',
+      'harness:antigravity-m', 'harness:codex-m', 'harness:claude-m', 'harness:other-m',
+      'custom-m',
+    ])
+  })
+
+  it('shows a friendly harness badge and localized @default label while preserving the route', async () => {
+    const groups = [{
+      id: 'harness:antigravity',
+      name: 'harness:antigravity',
+      models: [{
+        id: '@default',
+        name: 'Default',
+        reasoning: {
+          efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+          defaultEffort: 'high',
+        },
+      }],
+    }]
+    const current = { provider: 'harness:antigravity', model: '@default', reasoningEffort: 'high' }
+    const directory = createSnapshotStore<ModelDirectoryState>(state({ current, groups }))
+    const select = vi.fn()
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available
+      directory={directory} load={vi.fn()} resolveText={resolveText} select={select} t={t} />)
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 Antigravity Default，推理等级 High' })
+    expect(within(trigger).getByText('Antigravity')).toBeTruthy()
+    expect(trigger.textContent).toContain('Default')
+    expect(trigger.textContent).not.toContain('@default')
+    fireEvent.click(trigger)
+    const modelCell = screen.getByRole('menuitem', { name: /模型/ })
+    expect(within(modelCell).getByText('Antigravity')).toBeTruthy()
+    expect(modelCell.textContent).toContain('Default')
+    fireEvent.click(modelCell)
+    expect(screen.getByRole('group', { name: 'Antigravity' })).toBeTruthy()
+    expect(screen.getByRole('menuitemradio').textContent).toBe('Default')
+  })
+
+  it('falls back to the unknown harness id for the badge and keeps its provider route', () => {
+    const groups = [{
+      id: 'harness:custom',
+      name: 'harness:custom',
+      models: [{ id: 'custom-model', name: 'Custom Model' }],
+    }]
+    const current = { provider: 'harness:custom', model: 'custom-model' }
+    const directory = createSnapshotStore<ModelDirectoryState>(state({ current, groups }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel} locked={false} available
+      directory={directory} load={vi.fn()} resolveText={resolveText} select={vi.fn()} t={t} />)
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 custom Custom Model' })
+    expect(within(trigger).getByText('custom')).toBeTruthy()
+    expect(trigger.textContent).toContain('Custom Model')
+  })
+})
+
+describe('harness provider labels', () => {
+  it('resolves known, fallback, and raw harness provider names', async () => {
+    const { harnessProviderName, isHarnessProvider } = await import('../src/client/harness-label.ts')
+    expect(isHarnessProvider('harness:codex')).toBe(true)
+    expect(isHarnessProvider('deepseek-official')).toBe(false)
+    expect(harnessProviderName('deepseek-official')).toBeUndefined()
+    expect(harnessProviderName('harness:antigravity')).toBe('Antigravity')
+    expect(harnessProviderName('harness:codex')).toBe('Codex')
+    expect(harnessProviderName('harness:claude')).toBe('Claude Code')
+    expect(harnessProviderName('harness:dsh')).toBe('DSH Native')
+    expect(harnessProviderName('harness:custom')).toBe('custom')
+    expect(harnessProviderName('harness:custom', 'My Harness')).toBe('My Harness')
+    expect(harnessProviderName('harness:custom', '')).toBe('custom')
+    expect(harnessProviderName('harness:custom', 'harness:custom')).toBe('custom')
+  })
+})

@@ -9,6 +9,7 @@ import type {
 import { ModelController } from '../src/models.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
 import type { ModelCatalogSelection } from '../src/types.ts'
+import type { HarnessDescriptor, HarnessId } from '@deepseek-ai/dsh-harness-registry'
 
 class CatalogAdapter extends LlmAdapter {
   constructor(
@@ -163,6 +164,94 @@ describe('models catalog', () => {
       expect(catalog.failures).toEqual([
         { id: 'string-failure', name: 'String Failure', message: 'string catalog failure' },
       ])
+    } finally { await ctx.fiber.dispose() }
+  })
+})
+
+
+describe('models harness groups', () => {
+  it('exposes registered external harnesses as routable provider groups and skips native dsh', async () => {
+    const { ctx, models } = await boot()
+    const capabilities = {
+      supportsNativeResume: true,
+      supportsMidTurnSteer: false,
+      supportsWithdrawQueued: false,
+      supportsDynamicModelSwitch: false,
+      supportsInteractiveApproval: false,
+      supportsUserQuestions: false,
+      mcpInjection: 'none',
+      permissionModes: [],
+    } as const
+    ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
+      { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
+    ]))
+    const descriptors = [
+      {
+        id: brandString<HarnessId>('dsh'), order: 10, displayName: 'DSH Native', brandIcon: null,
+        capabilities, install: { kind: 'ready', binaryPath: '/bin/node', source: 'bundled' }, auth: { kind: 'authenticated' },
+        models: [{ id: 'deepseek-official/deepseek-chat', displayName: 'DeepSeek Chat' }], overrides: {}, errors: [],
+      },
+      {
+        id: brandString<HarnessId>('antigravity'), order: 20, displayName: 'Antigravity', brandIcon: null,
+        capabilities, install: { kind: 'ready', binaryPath: '/bin/agy', source: 'path' }, auth: { kind: 'authenticated' },
+        models: [
+          { id: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro', effortLevels: ['low', 'high'] },
+          { id: 'gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', effortLevels: [] },
+          { id: '@default', displayName: 'Ignored duplicate' },
+        ], overrides: {}, errors: [],
+      },
+      {
+        id: brandString<HarnessId>('codex'), order: 30, displayName: 'Codex', brandIcon: null,
+        capabilities, install: { kind: 'not-installed', canAutoProvision: false, provisionHint: 'install codex' }, auth: { kind: 'unknown' },
+        models: [], overrides: {}, errors: [],
+      },
+    ] satisfies HarnessDescriptor[]
+    ctx.provide('harnesses', { list: async () => descriptors } as never)
+    try {
+      const catalog = await models.catalog()
+      expect(catalog.routableProviders).toEqual([
+        'deepseek-official', 'harness:antigravity', 'harness:codex',
+      ])
+      expect(catalog.groups).toEqual([
+        {
+          id: 'deepseek-official', name: 'DeepSeek',
+          models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }],
+        },
+        {
+          id: 'harness:antigravity', name: 'Antigravity',
+          models: [
+            { id: '@default', name: 'Default' },
+            {
+              id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro',
+              reasoning: { efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }] },
+            },
+            { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
+          ],
+        },
+        {
+          id: 'harness:codex', name: 'Codex',
+          models: [{ id: '@default', name: 'Default' }],
+        },
+      ])
+    } finally { await ctx.fiber.dispose() }
+  })
+
+  it('keeps native provider groups when the harness registry is unavailable or fails', async () => {
+    const { ctx, models } = await boot()
+    ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
+      { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
+    ]))
+    const native = [{
+      id: 'deepseek-official', name: 'DeepSeek',
+      models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }],
+    }]
+    try {
+      const withoutRegistry = await models.catalog()
+      expect(withoutRegistry.groups).toEqual(native)
+      ctx.provide('harnesses', { list: async () => { throw new Error('probe failed') } } as never)
+      const failed = await models.catalog()
+      expect(failed.groups).toEqual(native)
+      expect(failed.failures).toEqual([])
     } finally { await ctx.fiber.dispose() }
   })
 })

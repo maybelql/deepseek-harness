@@ -46,6 +46,7 @@ import type { ModelLabelOwner, ModelMenuControls, ModelMenuPaneRef, ModelSelectI
 import css from './ModelSelect.module.css'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { orderModelProviders } from './provider-order.ts'
+import { harnessProviderName } from './harness-label.ts'
 
 /** Which pane the dropdown shows: the root menu, one drilled-in list, or a plugin-owned detail pane. */
 type Pane =
@@ -115,11 +116,16 @@ export function ModelSelect(
   const accountProviderName = t('provider.account')
   const groups = useMemo(() => orderModelProviders(state.groups).map(group => ({
     ...group,
+    models: group.models.map(model => model.id === '@default'
+      ? { ...model, name: t('model.default') }
+      : model),
     provider: {
       id: group.id,
-      name: group.id === 'deepseek-account' ? accountProviderName : group.name,
+      name: group.id === 'deepseek-account'
+        ? accountProviderName
+        : harnessProviderName(group.id, group.name) ?? group.name,
     },
-  })), [state.groups, accountProviderName])
+  })), [state.groups, accountProviderName, t])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,
@@ -158,6 +164,9 @@ export function ModelSelect(
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
         : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
+  const currentHarness = currentChoice === undefined
+    ? undefined
+    : harnessProviderName(currentChoice.group.id, currentChoice.group.provider.name)
   const hidesOff = currentChoice !== undefined && OFF_HIDDEN_PROVIDERS.has(currentChoice.selection.provider)
   const effortChoices = useMemo<readonly EffortChoice[]>(() => {
     if (reasoning === undefined) return []
@@ -465,8 +474,8 @@ export function ModelSelect(
     : currentChoice === undefined
       ? t('trigger.selectAria')
       : effortLabel === undefined
-        ? t('trigger.aria', { model: modelLabel })
-        : t('trigger.ariaEffort', { model: modelLabel, effort: effortLabel })
+        ? t('trigger.aria', { model: currentHarness === undefined ? modelLabel : `${currentHarness} ${modelLabel}` })
+        : t('trigger.ariaEffort', { model: currentHarness === undefined ? modelLabel : `${currentHarness} ${modelLabel}`, effort: effortLabel })
   const renderModelLabel = (
     provider: ModelLabelOwner['provider'], model: ModelLabelOwner['model'],
     placement: ModelLabelOwner['placement'], selected: boolean,
@@ -536,6 +545,7 @@ export function ModelSelect(
         }}
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
+        {currentHarness !== undefined && <Tag className={css.harnessBadge} tone="outline">{currentHarness}</Tag>}
         <span className={css.triggerLabel}>
           {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
         </span>
@@ -566,7 +576,12 @@ export function ModelSelect(
               <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { drill(MODEL_PANE) }}>
                 <span className={css.cellLabel}>{t('menu.model')}</span>
                 <span className={css.cellValue}>
-                  {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'menu', true)}
+                  {currentChoice === undefined ? modelLabel : (
+                    <>
+                      {currentHarness !== undefined && <><Tag className={css.harnessBadge} tone="outline">{currentHarness}</Tag>{' '}</>}
+                      {renderModelLabel(currentChoice.group.provider, currentChoice.model, 'menu', true)}
+                    </>
+                  )}
                 </span>
                 <IconChevronRightOutlineRegular className={css.cellChevron} />
               </button>

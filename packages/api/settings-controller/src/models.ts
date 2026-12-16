@@ -6,11 +6,36 @@ import type {} from '@deepseek-ai/dsh-agent-default-model'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import type {} from '@deepseek-ai/dsh-settings'
+import type { HarnessDescriptor } from '@deepseek-ai/dsh-harness-registry'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
   ModelCatalog,
+  ModelCatalogModel,
+  ModelProviderGroup,
   ModelReasoning,
 } from './types.ts'
+
+/**
+ * Map one registered harness descriptor to a model provider group.
+ * @param descriptor - Harness descriptor returned by the registry.
+ * @returns the `harness:<id>` provider group, or undefined for the native DSH harness.
+ */
+function harnessModelGroup(descriptor: HarnessDescriptor): ModelProviderGroup | undefined {
+  const harnessId = String(descriptor.id)
+  if (harnessId === 'dsh') return undefined
+  const models: ModelCatalogModel[] = [{ id: '@default', name: 'Default' }]
+  for (const model of descriptor.models) {
+    if (model.id === '@default') continue
+    models.push({
+      id: model.id,
+      name: model.displayName,
+      ...(model.effortLevels !== undefined && model.effortLevels.length > 0
+        ? { reasoning: { efforts: model.effortLevels.map(id => ({ id, name: id })) } }
+        : {}),
+    })
+  }
+  return { id: `harness:${harnessId}`, name: descriptor.displayName, models }
+}
 
 /**
  * Build the browser model catalog without requiring a Session.
@@ -61,8 +86,21 @@ async function buildModelCatalog(ctx: Context): Promise<ModelCatalog> {
       }
     }
   }))
-  const groups = catalog.flatMap(item => item.kind === 'group' ? [item.group] : [])
+  const llmGroups = catalog.flatMap(item => item.kind === 'group' ? [item.group] : [])
     .filter(group => group.models.length > 0)
+  let harnessGroups: ModelProviderGroup[] = []
+  const harnesses = ctx.get('harnesses')
+  if (harnesses !== undefined) {
+    try {
+      harnessGroups = (await harnesses.list()).flatMap((descriptor) => {
+        const group = harnessModelGroup(descriptor)
+        return group === undefined ? [] : [group]
+      })
+    } catch (_harnessListFailed: unknown) {
+      // Harness probes are optional here; native provider groups stay routable when the registry fails.
+    }
+  }
+  const groups = [...llmGroups, ...harnessGroups]
   return {
     default: { ...defaultSelection },
     routableProviders: groups.map(group => group.id),
