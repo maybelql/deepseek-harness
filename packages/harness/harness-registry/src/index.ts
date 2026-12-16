@@ -26,8 +26,9 @@ import type {
 
 export type * from './types.ts'
 export { harnessStateProjectionDefinition } from './projection.ts'
-export { HarnessCliError, HarnessCliRpcError } from './cli.ts'
-export type { HarnessCliErrorKind, HarnessCliErrorOptions } from './cli.ts'
+export { createProbeCli, HarnessCliError, HarnessCliRpcError } from './cli.ts'
+export type { HarnessCliErrorKind, HarnessCliErrorOptions, ProbeCli, ProbeCliSeams } from './cli.ts'
+export { spawnableArgv } from './npm-shim.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
