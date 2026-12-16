@@ -256,6 +256,10 @@
     - id: harness-registry
       name: '@deepseek-ai/dsh-harness-registry'
 
+    # The built-in probes: DSH Native, Antigravity, Codex, and Claude Code.
+    - id: harness-probes
+      name: '@deepseek-ai/dsh-harness-registry/probes'
+
     # Every shipped CLI mode starts with the same file-effect boundary.
     # The environment remains an explicit deployment override; otherwise fresh
     # sessions pin workspace-write + ask through the permission service below.

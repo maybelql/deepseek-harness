@@ -218,7 +218,7 @@ it('saves the config even when the drained in-flight refresh was cancelled by it
       // The drained first run hangs until its caller's signal aborts; the registry then
       // rethrows the abort reason because the signal is aborted at that point.
       if (discovers === 1) {
-        await new Promise<never>((resolve, reject) => {
+        await new Promise<never>((_resolve, reject) => {
           const onAbort = (): void => { reject(new Error('cancelled while discover was in flight')) }
           if (environment.signal.aborted) {
             onAbort()

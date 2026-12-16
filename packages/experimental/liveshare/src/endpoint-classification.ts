@@ -134,6 +134,13 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'settings/openSettingsDocument': 'owner-only', // owner settings
   'settings/replace': 'owner-only', // owner settings
   'settings/update': 'owner-only', // owner settings
+  'harnesses/list': 'owner-only', // owner settings page probes local harness CLIs
+  'harnesses/refresh': 'owner-only', // owner settings page re-probes one harness
+  'harnesses/refreshAll': 'owner-only', // owner settings page re-probes every harness
+  'harnesses/updateConfig': 'owner-only', // owner settings page stores harness overrides
+  'harnesses/checkConnectivity': 'owner-only', // owner settings page self-checks a local harness
+  'harnesses/provision': 'owner-only', // owner settings page installs a harness CLI
+  'harnesses/login': 'owner-only', // owner settings page signs in to a harness
   'terminal/attach': 'owner-only', // owner terminals
   'terminal/close': 'owner-only', // owner terminals
   'terminal/create': 'owner-only', // owner terminals

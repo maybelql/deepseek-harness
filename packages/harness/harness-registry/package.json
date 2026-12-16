@@ -30,6 +30,10 @@
       "types": "./lib/typert.remote-client.d.ts",
       "default": "./lib/typert.remote-client.js"
     },
+    "./probes": {
+      "types": "./lib/types/probes.d.ts",
+      "default": "./lib/probes.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
@@ -37,6 +41,7 @@
   "files": [
     "locale/*.json",
     "lib/index.js",
+    "lib/probes.js",
     "lib/types/**/*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",

@@ -84,7 +84,7 @@ export interface FakeProbeOptions {
   /** listModels rejects with this when set. */
   modelsError?: unknown
   /** readQuota resolves with this. */
-  quota?: HarnessQuota
+  quota?: HarnessQuota | undefined
   /** readQuota rejects with this when set. */
   quotaError?: unknown
   /** checkConnectivity resolves with this. */
