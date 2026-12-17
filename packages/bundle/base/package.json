@@ -51,6 +51,7 @@
     "@deepseek-ai/dsh-bash-sandbox": "workspace:*",
     "@deepseek-ai/dsh-cli-account": "workspace:*",
     "@deepseek-ai/dsh-collab-mcp-bridge": "workspace:*",
+    "@deepseek-ai/dsh-collab-orchestrator": "workspace:*",
     "@deepseek-ai/dsh-collab-review-merge": "workspace:*",
     "@deepseek-ai/dsh-collab-worktree-lanes": "workspace:*",
     "@deepseek-ai/dsh-command-compact": "workspace:*",

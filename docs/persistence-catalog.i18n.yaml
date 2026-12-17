@@ -9,8 +9,8 @@
   en: 1387c4505dde2faf
   zh: 48570fa1c13d6910
 /session-persistence-event-catalog/persistence-type-fingerprints:
-  en: be006b85548fd7a1
-  zh: 4c4887edcfe0dd87
+  en: 5eb1ef9d18d10d33
+  zh: cb12cb25036cdb94
 /session-persistence-event-catalog/event-envelope:
   en: 04b0e0908408cabe
   zh: fccca1b7368f1900
@@ -57,8 +57,11 @@
   en: 9cac34204cfae927
   zh: dd06d4b346ea4ffb
 /session-persistence-event-catalog/events/collab:
-  en: ea63c405a3970d12
-  zh: ea63c405a3970d12
+  en: f448cf63520f50e0
+  zh: f448cf63520f50e0
+/session-persistence-event-catalog/events/collab/collab-arena-state-log-only:
+  en: 9653c69f364d78cd
+  zh: 784459939e5adf8e
 /session-persistence-event-catalog/events/collab/collab-lane-merged-log-only:
   en: 3544c8219fcf015d
   zh: b4009871d99ee581
@@ -474,8 +477,11 @@
   en: ae48fcd465c67547
   zh: ae48fcd465c67547
 /session-persistence-event-catalog/resolved-persistence-types/codex:
-  en: cbc3994adac575af
-  zh: cbc3994adac575af
+  en: da4e689a696b4ad9
+  zh: da4e689a696b4ad9
+/session-persistence-event-catalog/resolved-persistence-types/collab-arena-state:
+  en: 1579a98af239401b
+  zh: 1579a98af239401b
 /session-persistence-event-catalog/resolved-persistence-types/collab-lane-merged:
   en: 936307540750faf7
   zh: 936307540750faf7
@@ -573,8 +579,11 @@
   en: ea3afecddf32f372
   zh: ea3afecddf32f372
 /session-persistence-event-catalog/resolved-persistence-types/external:
-  en: 2b8208db8e7bfa49
-  zh: 2b8208db8e7bfa49
+  en: fe8f8eec41625bdb
+  zh: fe8f8eec41625bdb
+/session-persistence-event-catalog/resolved-persistence-types/fail:
+  en: 6ab704014dbc3664
+  zh: 6ab704014dbc3664
 /session-persistence-event-catalog/resolved-persistence-types/failed:
   en: 43330e69d3defaab
   zh: 43330e69d3defaab
@@ -756,8 +765,11 @@
   en: 5ae91798cfeb7895
   zh: 5ae91798cfeb7895
 /session-persistence-event-catalog/resolved-persistence-types/parent:
-  en: 83af3e4fc9243790
-  zh: 83af3e4fc9243790
+  en: a006ed321ddf9dde
+  zh: a006ed321ddf9dde
+/session-persistence-event-catalog/resolved-persistence-types/pass:
+  en: 2743e995c03f36ef
+  zh: 2743e995c03f36ef
 /session-persistence-event-catalog/resolved-persistence-types/pause:
   en: 00b0fdde64967856
   zh: 00b0fdde64967856
@@ -852,8 +864,14 @@
   en: 5ea243f5684bee1a
   zh: 5ea243f5684bee1a
 /session-persistence-event-catalog/resolved-persistence-types/retry:
-  en: 68c90ebe83c80004
-  zh: 68c90ebe83c80004
+  en: 967961fac2fb635c
+  zh: 967961fac2fb635c
+/session-persistence-event-catalog/resolved-persistence-types/reviewing:
+  en: cac61c9806834f97
+  zh: cac61c9806834f97
+/session-persistence-event-catalog/resolved-persistence-types/running:
+  en: e145ea5aa96c5d58
+  zh: e145ea5aa96c5d58
 /session-persistence-event-catalog/resolved-persistence-types/runtime-context:
   en: 784f0d4afdaaa472
   zh: 784f0d4afdaaa472
@@ -1590,26 +1608,32 @@
   en: 4959431a0ca99d61
   zh: b7d664209be05ced
 /session-persistence-event-catalog/resolved-persistence-types/union-2-variants~8:
-  en: 88a0752ea8e512c3
-  zh: fe61f7482efd4c75
+  en: 00ef1bbab1ed803d
+  zh: 70abc25d7854eae9
 /session-persistence-event-catalog/resolved-persistence-types/union-3-variants:
+  en: b7522dafccaa13e9
+  zh: 3d396ef648ac1cb8
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~2:
   en: 3e40bfcb2f21fe37
   zh: b655009208203d89
-/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~2:
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~3:
   en: 372780acaaaefc0e
   zh: 8afff41efc7f9e1a
-/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~3:
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~4:
   en: 5095d352cbd90e21
   zh: e0bfa5c90e3917b6
-/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~4:
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~5:
   en: 556cac0fe12ab9f1
   zh: 96c2aa3ef4f1917d
-/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~5:
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~6:
   en: cc835058262a0dcd
   zh: 0d8d9f7f8f9b3f16
-/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~6:
-  en: e213c4004de32fcb
-  zh: 2021aa60a633823f
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~7:
+  en: 848ca397034b4693
+  zh: d83bd24ad96725b4
+/session-persistence-event-catalog/resolved-persistence-types/union-3-variants~8:
+  en: 8e20d078096635f3
+  zh: bc8669ef78d8345d
 /session-persistence-event-catalog/resolved-persistence-types/union-5-variants:
   en: 5b18901f5e070b66
   zh: 6a3eab35c2676276
@@ -1641,8 +1665,11 @@
   en: 1282a0b3d5fa8d4d
   zh: aa533aea643dbefb
 /session-persistence-event-catalog/resolved-persistence-types/allowedmodels:
-  en: 907e67254ba20fbc
-  zh: 8303150908078063
+  en: 70be357019fefe58
+  zh: 02c2d38f0c4db8e7
+/session-persistence-event-catalog/resolved-persistence-types/arenaid-basecommit-contestants-prompt:
+  en: 211705fd4498086f
+  zh: 36edbea9ee0eb340
 /session-persistence-event-catalog/resolved-persistence-types/args-commandid-name-source:
   en: a117573a5d58cb3c
   zh: d5ad59e17a3a815d
@@ -1779,8 +1806,14 @@
   en: 7dddcbc923491531
   zh: bbdaea7d433b6fda
 /session-persistence-event-catalog/resolved-persistence-types/failure-kind-error:
-  en: 4cb1c48095df98dc
-  zh: 5a03e44761af559e
+  en: 00d90f117141e93c
+  zh: 8d8c6e13901c1f7b
+/session-persistence-event-catalog/resolved-persistence-types/harnessid-laneid-model-sessionid:
+  en: 1c9acbb105ec8fbf
+  zh: 275b72baa88036ef
+/session-persistence-event-catalog/resolved-persistence-types/harnessid-laneid-model-sessionid~2:
+  en: 9636e7f771c15d1e
+  zh: 6951540e9fabed7c
 /session-persistence-event-catalog/resolved-persistence-types/header-reason-startsseries:
   en: e85d7691abd9dc66
   zh: 4f07122c9b89c028
@@ -2334,8 +2367,11 @@
   en: 56230efa41e79869
   zh: 9ca4b8990a28d4d9
 /session-persistence-event-catalog/resolved-persistence-types/type-chunk:
-  en: cd2ca8e47a011ea5
-  zh: f6d1c0f4c8f27046
+  en: 7793a79c7af603d4
+  zh: 715d16f6f89d931b
+/session-persistence-event-catalog/resolved-persistence-types/type-collab-arena-state:
+  en: ae0d009d75d80a73
+  zh: dc78ef240c3537c8
 /session-persistence-event-catalog/resolved-persistence-types/type-collab-lane-merged:
   en: 4721d6dafdee3eb9
   zh: 16374f505378c4fb

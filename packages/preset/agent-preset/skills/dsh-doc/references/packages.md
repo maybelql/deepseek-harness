@@ -147,6 +147,15 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-workflow-run` | no | Durable workflow-run Conversation Node and nested member disclosure for dsh web |
 | `@deepseek-ai/dsh-client-ui-workspace` | no | Workspace picker plugin: one WorkspacePicker registered into the sidebar and empty-state workspace slots |
 
+## collab
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-collab-mcp-bridge` | yes | Loopback authenticated MCP JSON-RPC server exposing the collab_* collaboration tools to external harnesses |
+| `@deepseek-ai/dsh-collab-orchestrator` | no | Collaboration orchestrator: team roster presets and DAG task readiness, cross-session @ routing, and the multi-harness Arena controller |
+| `@deepseek-ai/dsh-collab-review-merge` | no | Worktree lane diff inspection, review submission, zero-side-effect merge-tree conflict precheck, and merge strategies |
+| `@deepseek-ai/dsh-collab-worktree-lanes` | no | Git worktree lanes with Windows NTFS junction dependency sharing and hidden Git ref turn checkpoints |
+
 ## compaction
 
 | Package | Config | Description |
@@ -344,6 +353,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 
 | Package | Config | Description |
 |---|---|---|
+| `@deepseek-ai/dsh-harness-driver` | yes | External harness turn driver: routes harness:<id> model selections to Antigravity, Codex, and Claude Code CLIs, bridges their events into DSH Sessions, and packs portable context handoffs across harness switches |
 | `@deepseek-ai/dsh-harness-registry` | yes | Harness registry: probes locally installed coding-agent harnesses and exposes their install, auth, model, and quota state to the Settings page |
 
 ## host

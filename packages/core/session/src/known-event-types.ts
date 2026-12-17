@@ -28,6 +28,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'approval/policy',
   'assistant/attempt',
   'assistant/message',
+  'collab/arena-state',
   'collab/lane-merged',
   'collab/review-submitted',
   'command/done',

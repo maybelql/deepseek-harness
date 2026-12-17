@@ -413,6 +413,9 @@
     - id: collab-review-merge
       name: '@deepseek-ai/dsh-collab-review-merge'
 
+    - id: collab-orchestrator
+      name: '@deepseek-ai/dsh-collab-orchestrator'
+
     - id: subagent-spawn-in-process
       name: '@deepseek-ai/dsh-subagent-spawn-in-process'
       config:

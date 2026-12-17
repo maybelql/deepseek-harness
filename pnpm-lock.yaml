@@ -2852,6 +2852,9 @@ importers:
       '@deepseek-ai/dsh-collab-mcp-bridge':
         specifier: workspace:*
         version: link:../../collab/collab-mcp-bridge
+      '@deepseek-ai/dsh-collab-orchestrator':
+        specifier: workspace:*
+        version: link:../../collab/collab-orchestrator
       '@deepseek-ai/dsh-collab-review-merge':
         specifier: workspace:*
         version: link:../../collab/collab-review-merge
@@ -8563,6 +8566,52 @@ importers:
       '@deepseek-ai/dsh-llm':
         specifier: workspace:*
         version: link:../../llm/llm
+
+  packages/collab/collab-orchestrator:
+    dependencies:
+      '@deepseek-ai/dsh-brand':
+        specifier: workspace:*
+        version: link:../../util/brand
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:*
+        version: link:../../core/agent
+      '@deepseek-ai/dsh-agent-loop-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/agent-loop-testkit
+      '@deepseek-ai/dsh-collab-review-merge':
+        specifier: workspace:*
+        version: link:../collab-review-merge
+      '@deepseek-ai/dsh-collab-worktree-lanes':
+        specifier: workspace:*
+        version: link:../collab-worktree-lanes
+      '@deepseek-ai/dsh-harness-registry':
+        specifier: workspace:*
+        version: link:../../harness/harness-registry
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      '@deepseek-ai/dsh-session-data-persisted':
+        specifier: workspace:*
+        version: link:../../session/session-data-persisted
+      '@deepseek-ai/dsh-session-projection':
+        specifier: workspace:*
+        version: link:../../session/session-projection
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:*
+        version: link:../../core/session-store
+      '@deepseek-ai/dsh-typert-protocol':
+        specifier: workspace:*
+        version: link:../../typert/protocol
 
   packages/collab/collab-review-merge:
     devDependencies:

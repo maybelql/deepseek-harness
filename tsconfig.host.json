@@ -537,6 +537,7 @@
     { "path": "./packages/harness/harness-mcp-stdio-bridge" },
     { "path": "./packages/collab/collab-mcp-bridge" },
     { "path": "./packages/collab/collab-review-merge" },
+    { "path": "./packages/collab/collab-orchestrator" },
     { "path": "./packages/experimental/tool-worktree" },
     { "path": "./packages/experimental/environment" },
     { "path": "./packages/experimental/environment-local" },

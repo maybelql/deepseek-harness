@@ -32,6 +32,7 @@
 | `event:approval/policy` | event | `26718e15e7e395bce9642dba5bbe09b3b1a4ce2213d20d566cd9207d7fc5fb78` | [`{ type: "approval/policy" }`](#persistence-type-sha256-26718e15e7e395bce9642dba5bbe09b3b1a4ce2213d20d566cd9207d7fc5fb78) |
 | `event:assistant/attempt` | event | `15d5dfdd822aa35e115afd74a8982825a493880457774e6850bc1520b50875e4` | [`{ type: "assistant/attempt" }`](#persistence-type-sha256-15d5dfdd822aa35e115afd74a8982825a493880457774e6850bc1520b50875e4) |
 | `event:assistant/message` | event | `1033093edd0db80ff410e00830b523405e00bb0c7684948e531ff65095799625` | [`{ type: "assistant/message" }`](#persistence-type-sha256-1033093edd0db80ff410e00830b523405e00bb0c7684948e531ff65095799625) |
+| `event:collab/arena-state` | event | `ae4f50b91507c8efd77ec372f34a0ed770450c4a7c0e4367aae1b96e0b7377c5` | [`{ type: "collab/arena-state" }`](#persistence-type-sha256-ae4f50b91507c8efd77ec372f34a0ed770450c4a7c0e4367aae1b96e0b7377c5) |
 | `event:collab/lane-merged` | event | `773d35f07207da739b7b0bf0d4ad4eb7128ed358fd6f30454fbea359d4f151bc` | [`{ type: "collab/lane-merged" }`](#persistence-type-sha256-773d35f07207da739b7b0bf0d4ad4eb7128ed358fd6f30454fbea359d4f151bc) |
 | `event:collab/review-submitted` | event | `10cc38b3249b1bde8651b91bb55dacc45d35edb4c1c1f55a42bef4273d376246` | [`{ type: "collab/review-submitted" }`](#persistence-type-sha256-10cc38b3249b1bde8651b91bb55dacc45d35edb4c1c1f55a42bef4273d376246) |
 | `event:command/done` | event | `15196447222782e773eb943c92b18316ce96b9af0f0cfddb6e57ba8274ecc5ff` | [`{ type: "command/done" }`](#persistence-type-sha256-15196447222782e773eb943c92b18316ce96b9af0f0cfddb6e57ba8274ecc5ff) |
@@ -347,6 +348,32 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
 来源：[`packages/core/session/src/types.ts:333`](../packages/core/session/src/types.ts)
 
 ### `collab/*`
+
+<a id="collabarena-state--log-only"></a>
+
+#### `collab/arena-state` — log-only
+
+```ts persistence-catalog
+/** Arena contest creation, verification progress, judging, and winner record. */
+'collab/arena-state': {
+  arenaId: string
+  prompt: string
+  baseCommit: string
+  verifyCommand?: string
+  contestants: Array<{
+    sessionId: SessionId
+    harnessId: HarnessId
+    model: string
+    laneId: string
+    verifyStatus?: 'pending' | 'pass' | 'fail'
+  }>
+  winnerSessionId?: SessionId
+  /** Optional lifecycle status; absence keeps the running/completed default. */
+  status?: 'running' | 'reviewing' | 'completed'
+}
+```
+
+来源：[`packages/collab/collab-orchestrator/src/types.ts:340`](../packages/collab/collab-orchestrator/src/types.ts)
 
 <a id="collablane-merged--log-only"></a>
 
@@ -1896,6 +1923,14 @@ SHA-256: `15495614ccfa9cbdeefb0ec2abd76406435f4c6ff3dae42acae8e09ef42025c9`
 
 `"codex"`
 
+<a id="persistence-type-sha256-3eb37eff46bbfb47f7212ee9ccf25c85adbbaaf01c81a7a9582cb08d36159724"></a>
+
+### `"collab/arena-state"`
+
+SHA-256: `3eb37eff46bbfb47f7212ee9ccf25c85adbbaaf01c81a7a9582cb08d36159724`
+
+`"collab/arena-state"`
+
 <a id="persistence-type-sha256-30b8bab795f3983626bdd2ecb4188c8bc0bb6fee48a011b9dcb35e09765ddfe5"></a>
 
 ### `"collab/lane-merged"`
@@ -2159,6 +2194,14 @@ SHA-256: `e42b0f40b5d0b628c6e1c44a8fb9eda0780037a81959e1b93d2dfb47b46b0e87`
 SHA-256: `fc351843b8ecbd05d739c4ca4fcd4bc7cfad6c0beacbbd48389959bb1bf06cf3`
 
 `"external"`
+
+<a id="persistence-type-sha256-40d75cbad88519a8e5d957d0d5876d9835b80727c96ce4271028fc77c49a654f"></a>
+
+### `"fail"`
+
+SHA-256: `40d75cbad88519a8e5d957d0d5876d9835b80727c96ce4271028fc77c49a654f`
+
+`"fail"`
 
 <a id="persistence-type-sha256-b57a2889408de36e4516807194c73bdecd51a92f633ccd05db81bf049200f420"></a>
 
@@ -2654,6 +2697,14 @@ SHA-256: `e6411b09c1d982f789bf741ca74e2bea69df56029847f86a6148e722039ee732`
 
 `"parent"`
 
+<a id="persistence-type-sha256-be978f62acdb3889331a00fa9c37bdca25edf0647afc504778918b0ed3be501c"></a>
+
+### `"pass"`
+
+SHA-256: `be978f62acdb3889331a00fa9c37bdca25edf0647afc504778918b0ed3be501c`
+
+`"pass"`
+
 <a id="persistence-type-sha256-1d8798b1a5e8c545ee4dcd2b4e75c0b4c9ffd985e4744c6d1a1aab992f859721"></a>
 
 ### `"pause"`
@@ -2909,6 +2960,22 @@ SHA-256: `4902846b72aabae5f4e20e8f518d7fbfd62f1fef44d180c56793e2edf2ef0903`
 SHA-256: `63ba8895cc09e4693cf0819fdcd18c084bef195febda5b6a23af279b3852be36`
 
 `"retry"`
+
+<a id="persistence-type-sha256-26ffd81e8faa3d87f4c148992a948724a2af4eee76cb88969a9a394379e3c2e1"></a>
+
+### `"reviewing"`
+
+SHA-256: `26ffd81e8faa3d87f4c148992a948724a2af4eee76cb88969a9a394379e3c2e1`
+
+`"reviewing"`
+
+<a id="persistence-type-sha256-c6e4fa548c431804f6adebfaed3e343205c813699d2a191f990a7b1133e8c5ba"></a>
+
+### `"running"`
+
+SHA-256: `c6e4fa548c431804f6adebfaed3e343205c813699d2a191f990a7b1133e8c5ba`
+
+`"running"`
 
 <a id="persistence-type-sha256-24b10f7cdae64928f89c49afc2eca0af9eb4a2f135e16f3416e6b8461fef1748"></a>
 
@@ -6476,6 +6543,18 @@ SHA-256: `cadadf7af1661a8be8df10f7df676d76b86147269fc8d8e32e3937e11b76ab6c`
 - `"agent"`
 - `"human"`
 
+<a id="persistence-type-sha256-292c3f2e20685efc07b28aa8bb1b9dc21c36a97ced7e41a4dfdfb9560c0e367a"></a>
+
+### `union (3 variants)`
+
+SHA-256: `292c3f2e20685efc07b28aa8bb1b9dc21c36a97ced7e41a4dfdfb9560c0e367a`
+
+以下类型之一：
+
+- `"completed"`
+- `"reviewing"`
+- `"running"`
+
 <a id="persistence-type-sha256-5776e5553ff2dfe3f5bc202dbb1e7c9f93e35a531aebb7764c23b2b6153b2ccc"></a>
 
 <a id="persistence-type-sessioneventenvelope"></a>
@@ -6548,6 +6627,18 @@ SHA-256: `fd0d91a1f9dd2efb8959bdf5e07f8f0a98b1cdfa38ce8d4732ebde0b44c3abd4`
 
 - `"completed"`
 - `"in_progress"`
+- `"pending"`
+
+<a id="persistence-type-sha256-fdee49dd5f0d94f63d36e6dd58c7ba308b492d1038a2b770233247c79fdbc289"></a>
+
+### `union (3 variants)`
+
+SHA-256: `fdee49dd5f0d94f63d36e6dd58c7ba308b492d1038a2b770233247c79fdbc289`
+
+以下类型之一：
+
+- `"fail"`
+- `"pass"`
 - `"pending"`
 
 <a id="persistence-type-sha256-3ed704fc3d2c7a57a4c6b067d7f04f79a3c9576dc3fd6d73742009cd356cfa9c"></a>
@@ -6693,6 +6784,24 @@ SHA-256: `0d47a8f3d847243c4488e755ad4cab7a04ac5d4621b9c81865524cf3f4d8536f`
 | 属性 | 存在性 | 类型 |
 |---|---|---|
 | `allowedModels` | 必需 | [`SessionTitleModelIdentity[]`](#persistence-type-sha256-ba77b58995e36f14bb13886b0493d0a1a63d5db10b1a6cd9f6ac65a72cf832ec) |
+
+<a id="persistence-type-sha256-280840de175dfaf110b7a7c6a232ceba0e4b9dbd922dbea971b7ae9441a9cab2"></a>
+
+### `{ arenaId, baseCommit, contestants, prompt, … }`
+
+SHA-256: `280840de175dfaf110b7a7c6a232ceba0e4b9dbd922dbea971b7ae9441a9cab2`
+
+来源：[`packages/collab/collab-orchestrator/src/types.ts:340`](../packages/collab/collab-orchestrator/src/types.ts)
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `arenaId` | 必需 | `string` |
+| `baseCommit` | 必需 | `string` |
+| `contestants` | 必需 | [`{ harnessId, laneId, model, sessionId, … }[]`](#persistence-type-sha256-75b5ff85cd2b6b1c6e22f45cebb9862b58936e701913fa8dee10dfb031abb6a6) |
+| `prompt` | 必需 | `string` |
+| `status` | 可选 | [`union (3 variants)`](#persistence-type-sha256-292c3f2e20685efc07b28aa8bb1b9dc21c36a97ced7e41a4dfdfb9560c0e367a) |
+| `verifyCommand` | 可选 | `string` |
+| `winnerSessionId` | 可选 | `string` |
 
 <a id="persistence-type-sha256-a853902cfab417b8f08aa51ad6855fea46f34ed4588a74e47403035111d0fb86"></a>
 
@@ -7376,6 +7485,30 @@ SHA-256: `693f4952fb5565da96c06bace8924b098ac2fbc915fde0ff8019701183abc057`
 |---|---|---|
 | `failure` | 必需 | [`LlmFailure`](#persistence-type-sha256-5f2117d1856a5ab43c28371faa978ebfaa48f8c7d734ea3fc94842210df83dca) |
 | `kind` | 必需 | `"error"` |
+
+<a id="persistence-type-sha256-e008e238b4eafa5eb13605ac81dd5f5fc9b571bbb3ae66bb263f2fae1bf81b45"></a>
+
+### `{ harnessId, laneId, model, sessionId, … }`
+
+SHA-256: `e008e238b4eafa5eb13605ac81dd5f5fc9b571bbb3ae66bb263f2fae1bf81b45`
+
+来源：[`packages/collab/collab-orchestrator/src/types.ts:345`](../packages/collab/collab-orchestrator/src/types.ts)
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `harnessId` | 必需 | `string` |
+| `laneId` | 必需 | `string` |
+| `model` | 必需 | `string` |
+| `sessionId` | 必需 | `string` |
+| `verifyStatus` | 可选 | [`union (3 variants)`](#persistence-type-sha256-fdee49dd5f0d94f63d36e6dd58c7ba308b492d1038a2b770233247c79fdbc289) |
+
+<a id="persistence-type-sha256-75b5ff85cd2b6b1c6e22f45cebb9862b58936e701913fa8dee10dfb031abb6a6"></a>
+
+### `{ harnessId, laneId, model, sessionId, … }[]`
+
+SHA-256: `75b5ff85cd2b6b1c6e22f45cebb9862b58936e701913fa8dee10dfb031abb6a6`
+
+[`{ harnessId, laneId, model, sessionId, … }`](#persistence-type-sha256-e008e238b4eafa5eb13605ac81dd5f5fc9b571bbb3ae66bb263f2fae1bf81b45) 的数组。
 
 <a id="persistence-type-sha256-ad0c38a0adb82a94c925456df41586d9b5f9202fca18593eae2213d4445b4585"></a>
 
@@ -9617,6 +9750,22 @@ SHA-256: `487b65c37bfedb8b72088c4107a0a90a6249701f6b26745f6d98f9b8a22b07c7`
 | `chunk` | 必需 | [`StreamChunk`](#persistence-type-sha256-47e9095591ae36e7c39ee62553097772f2bfa16304536a72dbbc3f691f605180) |
 | `time` | 必需 | `number` |
 | `type` | 必需 | `"chunk"` |
+
+<a id="persistence-type-sha256-ae4f50b91507c8efd77ec372f34a0ed770450c4a7c0e4367aae1b96e0b7377c5"></a>
+
+<a id="persistence-type-eventcollabarena-state"></a>
+
+### `{ type: "collab/arena-state" }`
+
+SHA-256: `ae4f50b91507c8efd77ec372f34a0ed770450c4a7c0e4367aae1b96e0b7377c5`
+
+| 属性 | 存在性 | 类型 |
+|---|---|---|
+| `data` | 必需 | [`{ arenaId, baseCommit, contestants, prompt, … }`](#persistence-type-sha256-280840de175dfaf110b7a7c6a232ceba0e4b9dbd922dbea971b7ae9441a9cab2) |
+| `ignorable` | 可选 | `true` |
+| `seq` | 必需 | `number` |
+| `time` | 必需 | `number` |
+| `type` | 必需 | `"collab/arena-state"` |
 
 <a id="persistence-type-sha256-773d35f07207da739b7b0bf0d4ad4eb7128ed358fd6f30454fbea359d4f151bc"></a>
 
