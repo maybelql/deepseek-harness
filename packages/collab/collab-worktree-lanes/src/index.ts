@@ -340,6 +340,15 @@ export class WorktreeLaneService extends Service {
   }
 
   /**
+   * Look up the Session bound to a lane when one was supplied at creation.
+   * @param laneId - lane identifier.
+   * @returns the bound Session, or undefined when none is stored.
+   */
+  getLaneSession(laneId: string): Session | undefined {
+    return this.lanes.get(laneId)?.session
+  }
+
+  /**
    * List all lanes tracked by this service.
    * @returns lane descriptors in insertion order.
    */
