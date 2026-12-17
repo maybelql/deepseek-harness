@@ -115,7 +115,7 @@ describe('AssistantNodeView harness badge', () => {
       resolveFilePath: (path: string) => path,
       openFile: () => {},
       fileMentions: () => undefined,
-    } as ChatNodeViewProps<'assistant-step'>
+    } as unknown as Parameters<typeof AssistantNodeView>[0]
     return props
   }
 

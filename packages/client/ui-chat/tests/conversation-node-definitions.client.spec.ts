@@ -277,7 +277,7 @@ describe('harness context handoff Definition', () => {
       event: at(1, 'turn/start', { turn: 1 }).event,
       role: 'start',
       location: { kind: 'unresolved' },
-    } as never)).toThrow('harness-handoff start requires harness/context-handoff')
+    } as never, undefined as never)).toThrow('harness-handoff start requires harness/context-handoff')
   })
 
   it('keeps state on unrelated updates and omits a node without start state', () => {

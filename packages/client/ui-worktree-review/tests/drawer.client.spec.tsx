@@ -118,6 +118,8 @@ function view(partial: Partial<WorktreeReviewState> = {}, options: { lane?: Work
     useContextMenu: contextMenuHook(),
     ...responsiveHooks(),
     ...themeHooks(),
+    useConversation: unusedHook, useInput: unusedHook, inputActions: unusedHook as never,
+    useChat: unusedHook, useTrajectory: unusedHook,
     usePanelInfo: unusedHook, useWorkspaces: unusedHook, useSessions: unusedHook,
     useSessionStatus: unusedHook, useSessionRetainInfo: unusedHook, useResource: unusedHook,
     useSession: unusedHook,

@@ -103,6 +103,8 @@ function view(partial: Partial<ArenaState> = {}) {
     ...responsiveHooks(),
     ...themeHooks(),
     usePanelInfo: unusedHook, useWorkspaces: unusedHook, useSessions: unusedHook,
+    useConversation: unusedHook, useInput: unusedHook, inputActions: unusedHook as never,
+    useChat: unusedHook, useTrajectory: unusedHook,
     useSessionStatus: unusedHook, useSessionRetainInfo: unusedHook, useResource: unusedHook,
     useSession: unusedHook,
     useProjection: projectionHook,

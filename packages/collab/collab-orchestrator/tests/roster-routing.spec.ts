@@ -214,7 +214,7 @@ describe('mode B cross-session @ routing', () => {
     expect(delivered).toHaveLength(1)
     const dshFollowups = spies.get(dshId)!.followups
     expect(dshFollowups).toHaveLength(2)
-    expect(messageText(dshFollowups.at(-1))).toBe('final report')
+    expect(messageText(dshFollowups.at(-1)!)).toBe('final report')
 
     const results: readonly RouteDeliveryResult[] = [...followupResults, ...steerResults, ...delivered]
     expect(results.every(result => result.sessionId !== leadId)).toBe(true)

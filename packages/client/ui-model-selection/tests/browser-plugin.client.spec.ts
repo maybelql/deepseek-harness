@@ -305,10 +305,10 @@ describe('ui-model-selection dual entry', () => {
     const b = await bench('zh')
     try {
       b.setGroups([
-        { id: 'harness:codex', name: 'Codex', models: [{ id: '@default', name: 'Default' }] },
-        { id: 'harness:custom', name: 'harness:custom', models: [{ id: 'custom', name: 'Custom' }] },
-        { id: 'harness:antigravity', name: 'Antigravity', models: [{ id: '@default', name: 'Default' }] },
-        { id: 'external', name: 'External Provider', models: [{ id: 'ext', name: 'External' }] },
+        { id: 'harness:codex', name: 'Codex', models: [{ id: '@default', name: 'Default', description: '' }] },
+        { id: 'harness:custom', name: 'harness:custom', models: [{ id: 'custom', name: 'Custom', description: '' }] },
+        { id: 'harness:antigravity', name: 'Antigravity', models: [{ id: '@default', name: 'Default', description: '' }] },
+        { id: 'external', name: 'External Provider', models: [{ id: 'ext', name: 'External', description: '' }] },
       ])
       b.remote.emit('llm/adapters-updated', [])
       b.mint('s1')

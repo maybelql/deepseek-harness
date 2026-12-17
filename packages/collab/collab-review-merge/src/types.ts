@@ -4,9 +4,9 @@
  * @module @deepseek-ai/dsh-collab-review-merge/types
  */
 
-import type { HarnessId } from '@deepseek-ai/dsh-harness-registry'
-import type { MessageId } from '@deepseek-ai/dsh-llm'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { HarnessId } from '@deepseek-ai/dsh-harness-registry/types'
+import type { MessageId } from '@deepseek-ai/dsh-llm/types'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 /** Merge strategies supported by `WorktreeReviewService.mergeLane`. */
 export type MergeStrategy = 'squash' | 'merge-no-ff' | 'ff-only' | 'cherry-pick' | 'apply-staged'

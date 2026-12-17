@@ -6,9 +6,9 @@
  * @module @deepseek-ai/dsh-collab-orchestrator/types
  */
 
-import type { HarnessId } from '@deepseek-ai/dsh-harness-registry'
-import type { UserMessage } from '@deepseek-ai/dsh-llm'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { HarnessId } from '@deepseek-ai/dsh-harness-registry/types'
+import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 /** Lifecycle status of one Arena contest. */
 export type ArenaStatus = 'running' | 'reviewing' | 'completed'
