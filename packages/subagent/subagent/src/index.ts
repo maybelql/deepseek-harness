@@ -100,6 +100,7 @@ export type {
   ResolvedSubagentStartRequest,
   SubagentStopReason,
   SubagentStopReasonMap,
+  SubagentWorktreePolicy,
 } from './types.ts'
 export {
   foldSubagentDescriptor,
@@ -665,6 +666,7 @@ export class SubagentRuntime extends TypertRemoteService {
     }
     const needs: { when: boolean; cap: keyof SubagentCapabilities }[] = [
       { when: request.agentOptions !== undefined, cap: 'agentOptions' },
+      { when: request.assignedHarness !== undefined, cap: 'agentOptions' },
       { when: request.outputSchema !== undefined, cap: 'outputSchema' },
       { when: request.maxDepth !== undefined, cap: 'depthLimit' },
     ]

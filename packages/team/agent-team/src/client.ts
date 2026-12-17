@@ -4,6 +4,7 @@ export type {
   TeamMemberPhase,
   TeamProjection,
   TeamTaskId,
+  TeamTaskReviewStatus,
   TeamTaskStatus,
   TeamTaskView,
 } from './types.ts'

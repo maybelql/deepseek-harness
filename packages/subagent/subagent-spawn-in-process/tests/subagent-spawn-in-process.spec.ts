@@ -3,7 +3,8 @@
 import { mountWorkingDirectoryFixture } from '../../subagent/tests/working-directory-fixture.ts'
 import { mountLocalActivations, startTestActivation as start } from '../../subagent/tests/local-activation.ts'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { join } from 'node:path'
 import { Context, symbols, type EffectMeta } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
@@ -430,5 +431,156 @@ describe('dsh-subagent-spawn-in-process', () => {
     await parentHandle.dispose()
 
     expect(published).toEqual([])
+  })
+})
+
+
+describe('dsh-subagent-spawn-in-process worktree and harness policies', () => {
+  it.each(['isolated', 'auto-write'] as const)(
+    'creates an isolated worktree lane for %s and switches the child directory',
+    async (policy) => {
+      const { ctx, parent } = await setup([textResponse('isolated child')])
+      const parentCwd = ctx.workingDirectory.get(parent.session)
+      const worktreePath = join(parentCwd, `fake-worktree-${policy}`)
+      const createLane = vi.fn(async () => ({ laneId: 'lane-1', worktreePath }))
+      ctx.provide('worktreeLanes', { createLane } as never)
+      const harnessAdapter = new MockAdapter([textResponse('codex child')])
+      ctx.llm.registerAdapter(['harness:codex'], harnessAdapter)
+
+      const run = await start(ctx, 'spawn', {
+        prompt: [{ type: 'text', text: 'p' }],
+        parent,
+        worktreePolicy: policy,
+        assignedHarness: 'codex',
+      })
+
+      expect(createLane).toHaveBeenCalledTimes(1)
+      expect(createLane).toHaveBeenCalledWith({
+        repositoryRoot: parentCwd,
+        cwd: parentCwd,
+        laneId: run.id,
+        slug: run.id,
+        mode: 'subagent',
+        sessionId: run.id,
+        access: 'write',
+      })
+      const child = run.localAgent
+      expect(ctx.workingDirectory.get(child.session)).toBe(worktreePath)
+      expect(child.model.current()).toEqual({ provider: 'harness:codex', model: '@default' })
+      const descriptor = child.session.snapshotEvents()
+        .find(event => event.type === 'subagent/descriptor')?.data
+      expect(descriptor).toMatchObject({
+        version: 3,
+        mode: 'continuable',
+        provider: 'spawn',
+        assignedHarness: 'codex',
+        worktreePolicy: policy,
+        worktreeLaneId: 'lane-1',
+      })
+      const result = await run.result
+      expect(result.stopReason).toBe('completed')
+      await run.dispose()
+    },
+  )
+
+  it('degrades auto-write to the shared directory when lane creation fails', async () => {
+    const { ctx, parent } = await setup([textResponse('shared child')])
+    const parentCwd = ctx.workingDirectory.get(parent.session)
+    const createLane = vi.fn(async () => { throw new Error('not a Git repository') })
+    ctx.provide('worktreeLanes', { createLane } as never)
+
+    const run = await start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      worktreePolicy: 'auto-write',
+    })
+
+    expect(createLane).toHaveBeenCalledTimes(1)
+    const child = run.localAgent
+    expect(ctx.workingDirectory.get(child.session)).toBe(parentCwd)
+    const descriptor = child.session.snapshotEvents()
+      .find(event => event.type === 'subagent/descriptor')?.data
+    expect(descriptor).toMatchObject({ worktreePolicy: 'auto-write' })
+    expect(descriptor).not.toHaveProperty('worktreeLaneId')
+    const result = await run.result
+    expect(result.stopReason).toBe('completed')
+    await run.dispose()
+  })
+
+  it('degrades auto-write to the shared directory without the worktreeLanes service', async () => {
+    const { ctx, parent } = await setup([textResponse('shared child')])
+    const parentCwd = ctx.workingDirectory.get(parent.session)
+    const run = await start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      worktreePolicy: 'auto-write',
+    })
+    expect(ctx.workingDirectory.get(run.localAgent.session)).toBe(parentCwd)
+    await run.result
+    await run.dispose()
+  })
+
+  it('shares the parent directory for shared-readonly without creating a lane', async () => {
+    const { ctx, parent } = await setup([textResponse('readonly child')])
+    const parentCwd = ctx.workingDirectory.get(parent.session)
+    const createLane = vi.fn()
+    ctx.provide('worktreeLanes', { createLane } as never)
+    const run = await start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      worktreePolicy: 'shared-readonly',
+    })
+    expect(createLane).not.toHaveBeenCalled()
+    expect(ctx.workingDirectory.get(run.localAgent.session)).toBe(parentCwd)
+    await run.result
+    await run.dispose()
+  })
+
+  it('rejects isolated policy without the worktreeLanes service', async () => {
+    const { ctx, parent } = await setup([])
+    await expect(start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      worktreePolicy: 'isolated',
+    })).rejects.toMatchObject({ name: 'SubagentError', code: 'WORKTREE_UNAVAILABLE' })
+  })
+
+  it('propagates isolated lane creation failures', async () => {
+    const { ctx, parent } = await setup([])
+    const failure = new Error('lane creation failed')
+    ctx.provide('worktreeLanes', { createLane: vi.fn(async () => { throw failure }) } as never)
+    await expect(start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      worktreePolicy: 'isolated',
+    })).rejects.toBe(failure)
+  })
+
+  it('honors an explicit child provider over an assigned harness and accepts a partial model', async () => {
+    const { ctx, parent } = await setup([textResponse('explicit route child')])
+    const explicit = await start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      assignedHarness: 'codex',
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })
+    expect(explicit.localAgent.model.current()).toEqual({ provider: 'mock', model: 'mock' })
+    const explicitDescriptor = explicit.localAgent.session.snapshotEvents()
+      .find(event => event.type === 'subagent/descriptor')?.data
+    expect(explicitDescriptor).toMatchObject({ assignedHarness: 'codex' })
+    expect(await explicit.result).toMatchObject({ stopReason: 'completed' })
+    await explicit.dispose()
+
+    const harnessAdapter = new MockAdapter([textResponse('partial route child')])
+    ctx.llm.registerAdapter(['harness:codex'], harnessAdapter)
+    const partial = await start(ctx, 'spawn', {
+      prompt: [{ type: 'text', text: 'p' }],
+      parent,
+      assignedHarness: 'codex',
+      agentOptions: { model: 'gpt-5.3-codex' },
+    })
+    expect(partial.localAgent.model.current()).toEqual({ provider: 'harness:codex', model: 'gpt-5.3-codex' })
+    expect(await partial.result).toMatchObject({ stopReason: 'completed' })
+    await partial.dispose()
   })
 })

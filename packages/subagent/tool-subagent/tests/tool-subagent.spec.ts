@@ -113,9 +113,11 @@ describe('dsh-tool-subagent', () => {
     const schema = ctx.tools.getAll().find(s => s.name === 'subagent')
     const props = (schema!.parameters as { properties?: Record<string, unknown> }).properties ?? {}
     expect(Object.keys(props).sort()).toEqual([
+      'assigned_harness',
       'description',
       'name',
       'prompt',
+      'worktree_policy',
     ])
     expect(schema!.description).not.toContain('job_output')
   })
@@ -1104,3 +1106,33 @@ async function secondToolCopy(): Promise<typeof tool> {
     for (const id of shared.keys()) vi.doUnmock(id)
   }
 }
+
+it('forwards assigned_harness and worktree_policy to the subagent provider', async () => {
+  const requests: SubagentStartRequest[] = []
+  const ctx = await setup({ provider: 'mock' }, {
+    onStart: (request) => { requests.push(request) },
+  })
+  const isolated = await callSubagent(ctx, {
+    description: 'isolated harness work',
+    prompt: 'work in a lane',
+    assigned_harness: 'codex',
+    worktree_policy: 'isolated',
+  })
+  expect(isolated.isError).toBe(false)
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({
+    assignedHarness: 'codex',
+    worktreePolicy: 'isolated',
+  })
+  expect(requests[0]).not.toHaveProperty('agentOptions')
+
+  const plain = await callSubagent(ctx, {
+    description: 'shared work',
+    prompt: 'share the workspace',
+    assigned_harness: '',
+  })
+  expect(plain.isError).toBe(false)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).not.toHaveProperty('assignedHarness')
+  expect(requests[1]).not.toHaveProperty('worktreePolicy')
+})

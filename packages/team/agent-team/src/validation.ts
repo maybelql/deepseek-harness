@@ -1,6 +1,28 @@
 /** Input normalization shared by Team roster and task commands. */
 
 import { TeamError } from './error.ts'
+import type { TeamTaskReviewStatus } from './types.ts'
+
+const TEAM_TASK_REVIEW_STATUSES: readonly string[] = [
+  'none',
+  'pending',
+  'changes-requested',
+  'approved',
+  'merged',
+]
+
+/**
+ * Validate one task review status value.
+ * @param value - task review status.
+ * @returns the validated status.
+ * @throws {TeamError} `TEAM_INVALID_ARGUMENT` when the value is not a supported status.
+ */
+export function taskReviewStatus(value: TeamTaskReviewStatus): TeamTaskReviewStatus {
+  if (!TEAM_TASK_REVIEW_STATUSES.includes(value)) {
+    throw new TeamError(`invalid reviewStatus ${JSON.stringify(value)}`, 'TEAM_INVALID_ARGUMENT')
+  }
+  return value
+}
 
 /**
  * Normalize one required human-authored string.

@@ -285,6 +285,11 @@ describe('Agent Teams projection events', () => {
     { version: 2, teamId: TEAM, task: { ...task(), blockedBy: [42] } },
     { version: 2, teamId: 42, task: task() },
     { version: 2, teamId: TEAM, task: task(), unexpected: true },
+    { version: 2, teamId: TEAM, task: { ...task(), assignedHarness: 42 } },
+    { version: 2, teamId: TEAM, task: { ...task(), assignedHarness: '' } },
+    { version: 2, teamId: TEAM, task: { ...task(), worktreeLaneId: 42 } },
+    { version: 2, teamId: TEAM, task: { ...task(), worktreeLaneId: '' } },
+    { version: 2, teamId: TEAM, task: { ...task(), reviewStatus: 'coding' } },
   ])('rejects malformed task payloads: %j', (data) => {
     const record = JSON.parse(JSON.stringify({ type: 'team/task', seq: 0, time: 0, data })) as SessionEvent
     expect(() => projectTeam(ROOT, [record])).toThrow(/team\/task payload is invalid/)
@@ -379,6 +384,32 @@ describe('Agent Teams projection events', () => {
     expect(() => ctx.sessionProjections.restore(
       invalid, records.slice(1), SessionLogOffset(1), header, SessionLogOffset(0),
     )).toThrow(/ownerName requires ownerId/)
+  })
+
+  it('projects assigned harness, worktree lane, and review status on task snapshots and views', () => {
+    const state = projectTeam(ROOT, [event('team/task', {
+      version: 2,
+      teamId: TEAM,
+      task: task({
+        assignedHarness: 'codex',
+        worktreeLaneId: 'lane-1',
+        reviewStatus: 'changes-requested',
+      }),
+    }, SessionSeq(0))])
+    expect(state.tasks[0]).toMatchObject({
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-1',
+      reviewStatus: 'changes-requested',
+    })
+    expect(teamProjectionView({ ...project(ROOT, []), enabled: true, tasks: state.tasks }).tasks[0]).toMatchObject({
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-1',
+      reviewStatus: 'changes-requested',
+    })
+    const view = teamProjectionDefinition.wire.view({ ...project(ROOT, []), enabled: true, tasks: state.tasks })
+    expect(teamProjectionDefinition.wire.viewSchema.parse(view)).toMatchObject({
+      tasks: [{ assignedHarness: 'codex', worktreeLaneId: 'lane-1', reviewStatus: 'changes-requested' }],
+    })
   })
 
   it('records unsupported event versions without applying them', () => {

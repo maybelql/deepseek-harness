@@ -18,7 +18,7 @@ import type {
   UpdateTeamTaskRequest,
 } from './types.ts'
 import { projectTaskView, taskReady } from './task-view.ts'
-import { requiredText, writeScope } from './validation.ts'
+import { requiredText, taskReviewStatus, writeScope } from './validation.ts'
 
 const TASK_GRAPH_ERROR_CODES: Record<TeamTaskGraphViolation, string> = {
   missing: 'TEAM_TASK_NOT_FOUND',
@@ -71,6 +71,13 @@ export class TeamTaskBoard {
         subject: requiredText(request.subject, 'subject', 200),
         description: requiredText(request.description, 'description', 16_384),
         status: 'pending',
+        ...request.assignedHarness === undefined
+          ? {}
+          : { assignedHarness: requiredText(request.assignedHarness, 'assignedHarness', 128) },
+        ...request.worktreeLaneId === undefined
+          ? {}
+          : { worktreeLaneId: requiredText(request.worktreeLaneId, 'worktreeLaneId', 128) },
+        ...request.reviewStatus === undefined ? {} : { reviewStatus: taskReviewStatus(request.reviewStatus) },
         blockedBy: this.dependencies(request.blockedBy ?? [], state),
         writeScopes: this.writeScopes(request.writeScopes ?? []),
       }
@@ -162,8 +169,13 @@ export class TeamTaskBoard {
           break
         case 'edit':
           authorizeOwner()
-          if (request.subject === undefined && request.description === undefined && request.writeScopes === undefined) {
-            throw new TeamError('task edit requires subject, description, or write_scopes', 'TEAM_INVALID_ARGUMENT')
+          if (request.subject === undefined && request.description === undefined && request.writeScopes === undefined
+            && request.assignedHarness === undefined && request.worktreeLaneId === undefined
+            && request.reviewStatus === undefined) {
+            throw new TeamError(
+              'task edit requires subject, description, write_scopes, assigned_harness, worktree_lane_id, or review_status',
+              'TEAM_INVALID_ARGUMENT',
+            )
           }
           next = {
             ...current,
@@ -172,6 +184,13 @@ export class TeamTaskBoard {
               ? {}
               : { description: requiredText(request.description, 'description', 16_384) },
             ...request.writeScopes === undefined ? {} : { writeScopes: this.writeScopes(request.writeScopes) },
+            ...request.assignedHarness === undefined
+              ? {}
+              : { assignedHarness: requiredText(request.assignedHarness, 'assignedHarness', 128) },
+            ...request.worktreeLaneId === undefined
+              ? {}
+              : { worktreeLaneId: requiredText(request.worktreeLaneId, 'worktreeLaneId', 128) },
+            ...request.reviewStatus === undefined ? {} : { reviewStatus: taskReviewStatus(request.reviewStatus) },
           }
           break
         case 'set_dependencies':

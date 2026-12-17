@@ -25,6 +25,7 @@ import {
   delegationModelRequest,
   hasConfiguredLlmSelection,
   hasDelegationModelRequest,
+  hasText,
   preflightChildLlmRoute,
   requestedAgentOptions,
 } from './model-selection.ts'
@@ -249,6 +250,17 @@ export function apply(ctx: Context, config: Config): void {
           required: true,
           description: wording.promptDescription,
         },
+        assigned_harness: {
+          type: 'string',
+          description: 'Optional external harness id (for example antigravity, codex, claude, or dsh) to run the child on. '
+            + 'When supplied without an explicit child provider, the child route defaults to harness:<id> with model @default.',
+        },
+        worktree_policy: {
+          type: 'string',
+          enum: ['auto-write', 'isolated', 'shared-readonly'],
+          description: 'Optional working-directory isolation policy. isolated requires a worktree lane, '
+            + 'auto-write creates one when available, and shared-readonly shares the parent directory.',
+        },
         ...presets.choices === undefined ? {} : {
           agent_preset: {
             type: 'string' as const,
@@ -343,6 +355,8 @@ export function apply(ctx: Context, config: Config): void {
           prompt: [{ type: 'text', text: args.prompt }] as ContentBlock[],
           parent,
           ...agentPreset === undefined ? {} : { agentPreset },
+          ...hasText(args.assigned_harness) ? { assignedHarness: args.assigned_harness } : {},
+          ...args.worktree_policy === undefined ? {} : { worktreePolicy: args.worktree_policy },
           ...requestedChildAgentOptions !== undefined ? { agentOptions: requestedChildAgentOptions } : {},
           ...maxDepth !== undefined ? { maxDepth } : {},
         }

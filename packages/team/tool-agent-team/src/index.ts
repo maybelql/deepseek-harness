@@ -33,6 +33,8 @@ Use the names returned by subagent, subagent_fork, or list_agents as owner when 
 
 Task changes do not end wait_agent calls, add inbox messages, or start idle agents. Use send_message when another agent needs to act on a task.`
 
+const REVIEW_STATUS_VALUES = ['none', 'pending', 'changes-requested', 'approved', 'merged'] as const
+
 /** One shared task, matching the public `TeamTaskView`. */
 const TASK_VIEW_SCHEMA = {
   type: 'object',
@@ -44,6 +46,9 @@ const TASK_VIEW_SCHEMA = {
     description: { type: 'string', required: true },
     status: { type: 'string', required: true, enum: ['pending', 'in_progress', 'completed', 'deleted'] },
     owner: { type: 'string' },
+    assignedHarness: { type: 'string' },
+    worktreeLaneId: { type: 'string' },
+    reviewStatus: { type: 'string', enum: REVIEW_STATUS_VALUES },
     blockedBy: { type: 'array', required: true, items: { type: 'string' } },
     writeScopes: { type: 'array', required: true, items: { type: 'string' } },
     ready: { type: 'boolean', required: true },
@@ -146,6 +151,19 @@ export function apply(ctx: Context, config: Config = {}): void {
         items: { type: 'string' },
         description: 'Advisory file or directory prefixes relative to the workspace root; no absolute paths or ".." segments. Omit or pass [] if no workspace files will be modified.',
       },
+      assigned_harness: {
+        type: 'string',
+        description: 'Optional external harness id responsible for the task, for example antigravity, codex, claude, or dsh.',
+      },
+      worktree_lane_id: {
+        type: 'string',
+        description: 'Optional Worktree lane id holding the task\'s isolated checkout.',
+      },
+      review_status: {
+        type: 'string',
+        enum: [...REVIEW_STATUS_VALUES],
+        description: 'Optional review and merge state of the task\'s changes.',
+      },
     },
     output: jsonOutput(TASK_VIEW_SCHEMA),
     async execute(args, exec) {
@@ -155,6 +173,9 @@ export function apply(ctx: Context, config: Config = {}): void {
         description: args.description,
         ...args.blocked_by === undefined ? {} : { blockedBy: args.blocked_by.map(brandString<TeamTaskId>) },
         ...args.write_scopes === undefined ? {} : { writeScopes: args.write_scopes },
+        ...args.assigned_harness === undefined ? {} : { assignedHarness: args.assigned_harness },
+        ...args.worktree_lane_id === undefined ? {} : { worktreeLaneId: args.worktree_lane_id },
+        ...args.review_status === undefined ? {} : { reviewStatus: args.review_status },
       }, exec.signal)
       return withOwnerName(task)
     },
@@ -237,6 +258,9 @@ export function apply(ctx: Context, config: Config = {}): void {
       blocked_by: { type: 'array', items: { type: 'string' }, description: 'Complete blocker list for set_dependencies.' },
       write_scopes: { type: 'array', items: { type: 'string' }, description: 'Replacement workspace-relative write scopes for edit. Omit to keep current scopes; [] clears them.' },
       owner: { type: 'string', description: 'Agent name of the root or any continuable descendant for root-only reassign; omit to unassign.' },
+      assigned_harness: { type: 'string', description: 'Replacement external harness id for edit.' },
+      worktree_lane_id: { type: 'string', description: 'Replacement Worktree lane id for edit.' },
+      review_status: { type: 'string', enum: [...REVIEW_STATUS_VALUES], description: 'Replacement review and merge state for edit.' },
     },
     output: jsonOutput(TASK_VIEW_SCHEMA),
     async execute(args, exec) {
@@ -250,6 +274,9 @@ export function apply(ctx: Context, config: Config = {}): void {
         ...args.description === undefined ? {} : { description: args.description },
         ...args.blocked_by === undefined ? {} : { blockedBy: args.blocked_by.map(brandString<TeamTaskId>) },
         ...args.write_scopes === undefined ? {} : { writeScopes: args.write_scopes },
+        ...args.assigned_harness === undefined ? {} : { assignedHarness: args.assigned_harness },
+        ...args.worktree_lane_id === undefined ? {} : { worktreeLaneId: args.worktree_lane_id },
+        ...args.review_status === undefined ? {} : { reviewStatus: args.review_status },
         ...args.owner === undefined ? {} : { owner: await ctx.subagents.resolveName(caller, args.owner, exec.signal) },
       }, exec.signal)
       return withOwnerName(task)

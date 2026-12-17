@@ -923,3 +923,100 @@ describe('Task-board persistence', () => {
   })
 
 })
+
+describe('Team task harness and worktree metadata', () => {
+  it('persists assigned harness, worktree lane, and review status through create and edit', async () => {
+    const { ctx, lead } = await setup([])
+    const created = await ctx.agentTeams.createTask(lead, {
+      subject: 'heterogeneous work',
+      description: 'runs a teammate on an external harness',
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-1',
+      reviewStatus: 'pending',
+    })
+    expect(created).toMatchObject({
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-1',
+      reviewStatus: 'pending',
+    })
+
+    const edited = await ctx.agentTeams.updateTask(lead, {
+      taskId: created.id,
+      expectedRevision: created.revision,
+      action: 'edit',
+      assignedHarness: 'claude',
+      worktreeLaneId: 'lane-2',
+      reviewStatus: 'approved',
+    })
+    expect(edited).toMatchObject({
+      revision: 2,
+      subject: 'heterogeneous work',
+      description: 'runs a teammate on an external harness',
+      assignedHarness: 'claude',
+      worktreeLaneId: 'lane-2',
+      reviewStatus: 'approved',
+    })
+    expect(ctx.agentTeams.getTask(lead, created.id)).toEqual(edited)
+    expect(ctx.agentTeams.listTasks(lead)).toEqual([edited])
+    expect(ctx.sessionProjections.snapshot(lead.session, ['agentTeam']).values.agentTeam)
+      .toMatchObject({ tasks: [edited] })
+  })
+
+  it.each([
+    ['assignedHarness', ''],
+    ['worktreeLaneId', ''],
+    ['assignedHarness', '   '],
+  ] as const)('rejects invalid create %s metadata: %j', async (field, value) => {
+    const { ctx, lead } = await setup([])
+    await expect(ctx.agentTeams.createTask(lead, {
+      subject: 'invalid metadata',
+      description: 'rejected',
+      [field]: value,
+    })).rejects.toMatchObject({ code: 'TEAM_INVALID_ARGUMENT' })
+  })
+
+  it.each(['invalid', 'coding', 'ready'] as const)('rejects invalid review status %j on create and edit', async (reviewStatus) => {
+    const { ctx, lead } = await setup([])
+    await expect(ctx.agentTeams.createTask(lead, {
+      subject: 'invalid review status',
+      description: 'rejected',
+      reviewStatus: reviewStatus as never,
+    })).rejects.toMatchObject({ code: 'TEAM_INVALID_ARGUMENT' })
+    const task = await ctx.agentTeams.createTask(lead, {
+      subject: 'valid', description: 'valid',
+    })
+    await expect(ctx.agentTeams.updateTask(lead, {
+      taskId: task.id,
+      expectedRevision: task.revision,
+      action: 'edit',
+      reviewStatus: reviewStatus as never,
+    })).rejects.toMatchObject({ code: 'TEAM_INVALID_ARGUMENT' })
+    await expect(ctx.agentTeams.updateTask(lead, {
+      taskId: task.id,
+      expectedRevision: task.revision,
+      action: 'edit',
+      assignedHarness: '',
+    })).rejects.toMatchObject({ code: 'TEAM_INVALID_ARGUMENT' })
+    await expect(ctx.agentTeams.updateTask(lead, {
+      taskId: task.id,
+      expectedRevision: task.revision,
+      action: 'edit',
+      worktreeLaneId: '',
+    })).rejects.toMatchObject({ code: 'TEAM_INVALID_ARGUMENT' })
+  })
+
+  it('rejects an edit with no mutable task field', async () => {
+    const { ctx, lead } = await setup([])
+    const task = await ctx.agentTeams.createTask(lead, {
+      subject: 'untouched', description: 'requires at least one field',
+    })
+    await expect(ctx.agentTeams.updateTask(lead, {
+      taskId: task.id,
+      expectedRevision: task.revision,
+      action: 'edit',
+    })).rejects.toMatchObject({
+      code: 'TEAM_INVALID_ARGUMENT',
+      message: expect.stringContaining('assigned_harness, worktree_lane_id, or review_status') as string,
+    })
+  })
+})

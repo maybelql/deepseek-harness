@@ -145,6 +145,9 @@ export interface SubagentCapabilities {
   readonly depthLimit: boolean
 }
 
+/** Working-directory isolation policy applied when a child starts. */
+export type SubagentWorktreePolicy = 'auto-write' | 'isolated' | 'shared-readonly'
+
 /**
  * Task and optional capabilities supplied to a backend. The activation spec
  * shares these task options and defines its own label and cancellation policy.
@@ -152,6 +155,18 @@ export interface SubagentCapabilities {
 export interface SubagentStartRequest {
   /** Initial child directory; relative paths resolve against the parent's current directory. Omitted inherits that directory at start. */
   readonly cwd?: string
+  /**
+   * Worktree isolation policy. `isolated` requires an isolated lane,
+   * `auto-write` creates one opportunistically, and `shared-readonly` shares
+   * the parent's directory without a lane.
+   */
+  readonly worktreePolicy?: SubagentWorktreePolicy
+  /**
+   * External harness id assigned to the child, without the `harness:` prefix.
+   * When no explicit child provider is supplied, the initial model route
+   * defaults to `harness:<assignedHarness>` with model `@default`.
+   */
+  readonly assignedHarness?: string
   /**
    * Independent preset id; omission joins the parent's current generation.
    * Requires a provider with `capabilities.agentPreset` that does not inherit
@@ -223,6 +238,10 @@ export interface ContinuableCreateRequest {
    * the initial prompt into the child's inbox.
    */
   readonly signal: AbortSignal
+  /** Requested working-directory isolation policy, when one was supplied. */
+  readonly worktreePolicy?: SubagentWorktreePolicy
+  /** External harness id assigned to the child, when one was supplied. */
+  readonly assignedHarness?: string
 }
 
 /**
@@ -239,6 +258,13 @@ export interface ContinuableCreateSpec {
    * supplied, so a transformed prefix would diverge from the parent history.
    */
   readonly seed?: readonly SessionEvent[]
+  /**
+   * Absolute working directory selected by the provider, such as an isolated
+   * worktree checkout; omission keeps the request directory.
+   */
+  readonly cwd?: string
+  /** Worktree lane id created for the child, when the provider isolated it. */
+  readonly worktreeLaneId?: string
 }
 
 /**

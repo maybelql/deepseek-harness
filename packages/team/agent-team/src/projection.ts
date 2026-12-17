@@ -23,6 +23,8 @@ const teamTaskIdSchema = z.string().min(1).refine((value) => {
   const match = numericTaskIdPattern.exec(value)
   return match === null || Number.isSafeInteger(Number(match[1]))
 }, { message: 'numeric task id suffix must be a safe integer' }).transform(value => brandString<TeamTaskId>(value))
+const teamTaskReviewStatusSchema = z.enum(['none', 'pending', 'changes-requested', 'approved', 'merged'])
+
 const teamTaskSnapshotSchema = z.object({
   id: teamTaskIdSchema,
   revision: positiveSafeInteger,
@@ -31,6 +33,9 @@ const teamTaskSnapshotSchema = z.object({
   status: z.enum(['pending', 'in_progress', 'completed', 'deleted']),
   ownerId: sessionIdSchema.optional(),
   ownerName: z.string().min(1).optional(),
+  assignedHarness: z.string().min(1).optional(),
+  worktreeLaneId: z.string().min(1).optional(),
+  reviewStatus: teamTaskReviewStatusSchema.optional(),
   blockedBy: z.array(teamTaskIdSchema),
   writeScopes: z.array(z.string()),
 }).strict().refine(task => task.ownerName === undefined || task.ownerId !== undefined, {
@@ -159,6 +164,9 @@ const teamTaskViewSchema = z.object({
   writeScopes: z.array(z.string()),
   ownerId: sessionIdSchema.optional(),
   ownerName: z.string().min(1).optional(),
+  assignedHarness: z.string().min(1).optional(),
+  worktreeLaneId: z.string().min(1).optional(),
+  reviewStatus: teamTaskReviewStatusSchema.optional(),
   ready: z.boolean(),
   writeScopeWarnings: z.array(z.string()),
 }).strict() as z.ZodType<TeamTaskView>

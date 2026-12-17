@@ -53,6 +53,9 @@ export function projectTaskView(state: TeamState, task: TeamTaskSnapshot): TeamT
     writeScopes: [...task.writeScopes],
     ...task.ownerId === undefined ? {} : { ownerId: task.ownerId },
     ...task.ownerName === undefined ? {} : { ownerName: task.ownerName },
+    ...task.assignedHarness === undefined ? {} : { assignedHarness: task.assignedHarness },
+    ...task.worktreeLaneId === undefined ? {} : { worktreeLaneId: task.worktreeLaneId },
+    ...task.reviewStatus === undefined ? {} : { reviewStatus: task.reviewStatus },
     ready: task.status === 'pending' && taskReady(state, task),
     writeScopeWarnings: [...warnings],
   }

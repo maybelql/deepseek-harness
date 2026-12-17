@@ -60,6 +60,9 @@ export interface TeamMemberSnapshot {
 /** Durable task lifecycle. */
 export type TeamTaskStatus = 'pending' | 'in_progress' | 'completed' | 'deleted'
 
+/** Review and merge state of the work bound to one Team task. */
+export type TeamTaskReviewStatus = 'none' | 'pending' | 'changes-requested' | 'approved' | 'merged'
+
 /** Whole durable task snapshot; every mutation increments {@link revision}. */
 export interface TeamTaskSnapshot {
   readonly id: TeamTaskId
@@ -70,6 +73,12 @@ export interface TeamTaskSnapshot {
   readonly ownerId?: SessionId
   /** Immutable agent path captured at assignment; absent on unnamed historical owners. */
   readonly ownerName?: string
+  /** External harness id responsible for the task, for example `codex` or `claude`. */
+  readonly assignedHarness?: string
+  /** Worktree lane id holding the task's isolated checkout, when one is bound. */
+  readonly worktreeLaneId?: string
+  /** Review and merge state of the task's changes. */
+  readonly reviewStatus?: TeamTaskReviewStatus
   readonly blockedBy: TeamTaskId[]
   readonly writeScopes: string[]
 }
@@ -86,6 +95,12 @@ export interface TeamTaskView {
   readonly ownerId?: SessionId
   /** Immutable agent path captured at assignment; absent on unnamed historical owners. */
   readonly ownerName?: string
+  /** External harness id responsible for the task, for example `codex` or `claude`. */
+  readonly assignedHarness?: string
+  /** Worktree lane id holding the task's isolated checkout, when one is bound. */
+  readonly worktreeLaneId?: string
+  /** Review and merge state of the task's changes. */
+  readonly reviewStatus?: TeamTaskReviewStatus
   readonly ready: boolean
   readonly writeScopeWarnings: string[]
 }
@@ -146,6 +161,12 @@ export interface CreateTeamTaskRequest {
   readonly description: string
   readonly blockedBy?: readonly TeamTaskId[]
   readonly writeScopes?: readonly string[]
+  /** External harness id responsible for the task. */
+  readonly assignedHarness?: string
+  /** Worktree lane id holding the task's isolated checkout. */
+  readonly worktreeLaneId?: string
+  /** Review and merge state of the task's changes. */
+  readonly reviewStatus?: TeamTaskReviewStatus
 }
 
 /** Supported task mutation actions. */
@@ -169,6 +190,12 @@ export interface UpdateTeamTaskRequest {
   readonly blockedBy?: readonly TeamTaskId[]
   readonly writeScopes?: readonly string[]
   readonly owner?: SessionId
+  /** Replacement external harness id for edit. */
+  readonly assignedHarness?: string
+  /** Replacement worktree lane id for edit. */
+  readonly worktreeLaneId?: string
+  /** Replacement review state for edit. */
+  readonly reviewStatus?: TeamTaskReviewStatus
 }
 
 declare module '@deepseek-ai/dsh-session/types' {

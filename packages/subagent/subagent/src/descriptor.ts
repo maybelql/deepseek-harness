@@ -25,6 +25,7 @@
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { ToolRestriction } from '@deepseek-ai/dsh-tools'
+import type { SubagentWorktreePolicy } from './types.ts'
 
 declare module '@deepseek-ai/dsh-session/types' {
   interface SessionEventMap {
@@ -83,6 +84,12 @@ export interface ContinuableSubagentDescriptorData extends SubagentDescriptorBas
   readonly agentModel?: string
   /** Resolved child `agentOptions.reasoningEffort`, when one was declared. */
   readonly agentReasoningEffort?: ReasoningEffortId
+  /** External harness id assigned to the child, when one was declared. */
+  readonly assignedHarness?: string
+  /** Working-directory isolation policy requested for the child. */
+  readonly worktreePolicy?: SubagentWorktreePolicy
+  /** Isolated worktree lane created for the child, when one was bound. */
+  readonly worktreeLaneId?: string
   /** Per-child persona that shadows the deployment persona on resume. */
   readonly persona?: string
   /** Child tool scoping reapplied on resume. */
@@ -95,7 +102,10 @@ export type SubagentDescriptorData =
   | ContinuableSubagentDescriptorData
 
 /** Continuable identity fields before the writer stamps their format version. */
-export type ContinuableSubagentDescriptorInput = Pick<ContinuableSubagentDescriptorData, 'mode' | 'provider' | 'label'>
+export type ContinuableSubagentDescriptorInput = Pick<
+  ContinuableSubagentDescriptorData,
+  'mode' | 'provider' | 'label' | 'assignedHarness' | 'worktreePolicy' | 'worktreeLaneId'
+>
 
 const DESCRIPTOR_BASE_KEYS = [
   'version',
@@ -109,10 +119,14 @@ const CONTINUABLE_DESCRIPTOR_KEYS = new Set([
   'agentProvider',
   'agentModel',
   'agentReasoningEffort',
+  'assignedHarness',
+  'worktreePolicy',
+  'worktreeLaneId',
   'persona',
   'toolFilter',
 ])
 const TOOL_FILTER_KEYS = new Set(['allow', 'deny'])
+const WORKTREE_POLICY_VALUES: readonly string[] = ['auto-write', 'isolated', 'shared-readonly']
 
 /** Whether a persisted JSON value is an object record. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -135,6 +149,16 @@ function optionalString(value: Record<string, unknown>, key: string): string | u
     throw new Error(`persisted subagent descriptor ${key} must be a string`)
   }
   return field
+}
+
+/** Read one optional worktree policy field from a persisted descriptor record. */
+function optionalWorktreePolicy(value: Record<string, unknown>, key: string): SubagentWorktreePolicy | undefined {
+  if (!Object.hasOwn(value, key)) return undefined
+  const field = value[key]
+  if (typeof field !== 'string' || !WORKTREE_POLICY_VALUES.includes(field)) {
+    throw new Error(`persisted subagent descriptor ${key} must be one of ${WORKTREE_POLICY_VALUES.join(', ')}`)
+  }
+  return field as SubagentWorktreePolicy
 }
 
 /** Read one optional string-array field from a persisted tool restriction. */
@@ -208,6 +232,9 @@ function parseSubagentDescriptor(value: unknown): SubagentDescriptorData | undef
   const agentProvider = optionalString(value, 'agentProvider')
   const agentModel = optionalString(value, 'agentModel')
   const agentReasoningEffort = optionalString(value, 'agentReasoningEffort') as ReasoningEffortId | undefined
+  const assignedHarness = optionalString(value, 'assignedHarness')
+  const worktreePolicy = optionalWorktreePolicy(value, 'worktreePolicy')
+  const worktreeLaneId = optionalString(value, 'worktreeLaneId')
   const persona = optionalString(value, 'persona')
   const toolFilter = Object.hasOwn(value, 'toolFilter')
     ? parseToolFilter(value['toolFilter'])
@@ -220,6 +247,9 @@ function parseSubagentDescriptor(value: unknown): SubagentDescriptorData | undef
     ...agentProvider !== undefined ? { agentProvider } : {},
     ...agentModel !== undefined ? { agentModel } : {},
     ...agentReasoningEffort !== undefined ? { agentReasoningEffort } : {},
+    ...assignedHarness !== undefined ? { assignedHarness } : {},
+    ...worktreePolicy !== undefined ? { worktreePolicy } : {},
+    ...worktreeLaneId !== undefined ? { worktreeLaneId } : {},
     ...persona !== undefined ? { persona } : {},
     ...toolFilter !== undefined ? { toolFilter } : {},
   }
@@ -238,6 +268,9 @@ export function snapshotSubagentDescriptor(
     mode: input.mode,
     provider: input.provider,
     label: input.label,
+    ...input.assignedHarness === undefined ? {} : { assignedHarness: input.assignedHarness },
+    ...input.worktreePolicy === undefined ? {} : { worktreePolicy: input.worktreePolicy },
+    ...input.worktreeLaneId === undefined ? {} : { worktreeLaneId: input.worktreeLaneId },
   }
 }
 

@@ -1127,3 +1127,54 @@ describe('dsh-tool-team', () => {
     expect(toolTeam.inject).toEqual(['agentTeams', 'subagents', 'tools', 'systemPrompt', 'agents'])
   })
 })
+
+describe('dsh-tool-team harness and worktree metadata', () => {
+  it('accepts and returns assigned harness, worktree lane, and review status through create, get, list, and edit', async () => {
+    const { ctx, lead } = await setup([])
+    const created = await execute(ctx, lead, 'team_task_create', {
+      subject: 'heterogeneous task',
+      description: 'delegated to an external harness',
+      assigned_harness: 'codex',
+      worktree_lane_id: 'lane-7',
+      review_status: 'pending',
+    })
+    expect(created.isError, text(created)).toBe(false)
+    const task = JSON.parse(text(created)) as { id: string; revision: number }
+    expect(task).toMatchObject({
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-7',
+      reviewStatus: 'pending',
+    })
+
+    expect(JSON.parse(text(await execute(ctx, lead, 'team_task_get', { task_id: task.id })))).toMatchObject({
+      assignedHarness: 'codex',
+      worktreeLaneId: 'lane-7',
+      reviewStatus: 'pending',
+    })
+    expect(JSON.parse(text(await execute(ctx, lead, 'team_task_list', {})))).toMatchObject({
+      tasks: [{ assignedHarness: 'codex', worktreeLaneId: 'lane-7', reviewStatus: 'pending' }],
+    })
+
+    const edited = await execute(ctx, lead, 'team_task_update', {
+      task_id: task.id,
+      expected_revision: task.revision,
+      action: 'edit',
+      assigned_harness: 'claude',
+      worktree_lane_id: 'lane-8',
+      review_status: 'approved',
+    })
+    expect(edited.isError, text(edited)).toBe(false)
+    expect(JSON.parse(text(edited))).toMatchObject({
+      revision: 2,
+      assignedHarness: 'claude',
+      worktreeLaneId: 'lane-8',
+      reviewStatus: 'approved',
+    })
+    expect((await execute(ctx, lead, 'team_task_update', {
+      task_id: task.id,
+      expected_revision: 2,
+      action: 'edit',
+      review_status: 'not-a-status',
+    })).isError).toBe(true)
+  })
+})

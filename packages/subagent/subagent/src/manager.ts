@@ -142,6 +142,19 @@ function failureMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'unknown teardown failure'
 }
 
+/** Apply the default external-harness route when no explicit child provider was supplied. */
+function assignedHarnessOptions(
+  options: AgentOptions | undefined,
+  assignedHarness: string | undefined,
+): AgentOptions | undefined {
+  if (assignedHarness === undefined || options?.provider !== undefined) return options
+  return {
+    ...(options ?? {}),
+    provider: `harness:${assignedHarness}`,
+    model: options?.model ?? '@default',
+  }
+}
+
 /** Own subagent requests and the resources of every live activation. */
 export class SubagentManager {
   /** Child session id → its live Activation. Process-local, never durable. */
@@ -357,13 +370,12 @@ export class SubagentManager {
       const childId = spec.childId ?? brandString<SessionId>(randomUUID())
       this.assertChildIdAvailable(childId)
       const childDepth = resolveChildDepth(parent, spec.maxDepth)
-      const agentOptions = resolveChildAgentOptions(parent, spec.agentOptions, childDepth)
+      const agentOptions = resolveChildAgentOptions(
+        parent,
+        assignedHarnessOptions(spec.agentOptions, spec.assignedHarness),
+        childDepth,
+      )
       const initialModel = requireInitialModel(agentOptions)
-      const descriptor = snapshotSubagentDescriptor({
-        mode: 'continuable',
-        provider: spec.provider,
-        label: spec.label,
-      })
       // Capture before the first await: a later parent switch belongs to the
       // parent's future, not to this child.
       const delegatedPolicies = captureDelegatedPolicyOverrides(parent)
@@ -378,10 +390,21 @@ export class SubagentManager {
         cwd,
         parent,
         signal,
+        ...spec.worktreePolicy === undefined ? {} : { worktreePolicy: spec.worktreePolicy },
+        ...spec.assignedHarness === undefined ? {} : { assignedHarness: spec.assignedHarness },
       })
       signal.throwIfAborted()
       this.assertAdmitting(parent)
 
+      const effectiveCwd = prepared.cwd ?? cwd
+      const descriptor = snapshotSubagentDescriptor({
+        mode: 'continuable',
+        provider: spec.provider,
+        label: spec.label,
+        ...spec.assignedHarness === undefined ? {} : { assignedHarness: spec.assignedHarness },
+        ...spec.worktreePolicy === undefined ? {} : { worktreePolicy: spec.worktreePolicy },
+        ...prepared.worktreeLaneId === undefined ? {} : { worktreeLaneId: prepared.worktreeLaneId },
+      })
       const inheritedEventCount = SessionLogOffset(prepared.seed?.length ?? 0)
       const seed = prepared.seed
       let established!: Activation
@@ -406,7 +429,7 @@ export class SubagentManager {
           path,
           create: {
             parent,
-            cwd,
+            cwd: effectiveCwd,
             seed,
             meta: childSessionMeta(parent, childDepth, prepared.seed !== undefined, spec.agentPreset),
             inheritedEventCount,

@@ -344,6 +344,7 @@ describe('SubagentRuntime', () => {
 
   it.each([
     ['agentOptions', { agentOptions: { model: 'child-model' } }],
+    ['assignedHarness', { assignedHarness: 'codex' }],
     ['outputSchema', { outputSchema: { type: 'object', properties: {} } }],
     ['depthLimit', { maxDepth: 1 }],
   ] as const)('rejects unsupported %s before provider startup', async (_capability, override) => {
@@ -581,6 +582,24 @@ describe('subagent descriptors', () => {
     expect(snapshotSubagentDescriptor({
       mode: 'continuable', provider: 'spawn', label: 'child',
     })).toEqual({ version: SUBAGENT_DESCRIPTOR_VERSION, mode: 'continuable', provider: 'spawn', label: 'child' })
+    const routed = snapshotSubagentDescriptor({
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'harness child',
+      assignedHarness: 'codex',
+      worktreePolicy: 'isolated',
+      worktreeLaneId: 'lane-1',
+    })
+    expect(routed).toEqual({
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'harness child',
+      assignedHarness: 'codex',
+      worktreePolicy: 'isolated',
+      worktreeLaneId: 'lane-1',
+    })
+    expect(foldSubagentDescriptor([event(routed)])).toEqual(routed)
     expect(foldSubagentDescriptor([event({ version: SUBAGENT_DESCRIPTOR_VERSION + 1, provider: 'spawn' })]))
       .toBeUndefined()
   })
@@ -678,6 +697,34 @@ describe('subagent descriptors', () => {
       label: 'l',
       persona: {},
     }, 'persona must be a string'],
+    ['invalid assigned harness', {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'l',
+      assignedHarness: 7,
+    }, 'assignedHarness must be a string'],
+    ['non-string worktree policy', {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'l',
+      worktreePolicy: 7,
+    }, 'worktreePolicy must be one of'],
+    ['unknown worktree policy', {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'l',
+      worktreePolicy: 'shared',
+    }, 'worktreePolicy must be one of'],
+    ['invalid worktree lane id', {
+      version: SUBAGENT_DESCRIPTOR_VERSION,
+      mode: 'continuable',
+      provider: 'spawn',
+      label: 'l',
+      worktreeLaneId: [],
+    }, 'worktreeLaneId must be a string'],
     ['non-object tool filter', {
       version: SUBAGENT_DESCRIPTOR_VERSION,
       mode: 'continuable',
