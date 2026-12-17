@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worktree レビュー",
+    "description": "Worktree レーンの Diff を確認し、行コメントの追加、別 Harness によるモデルレビュー依頼、競合解決、マージを行います。"
+  }
+}

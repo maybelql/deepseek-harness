@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worktree 审查",
+    "description": "审查 Worktree 车道的 Diff，添加行级批注，请求异构模型交叉审查，解决冲突并合并车道。"
+  }
+}

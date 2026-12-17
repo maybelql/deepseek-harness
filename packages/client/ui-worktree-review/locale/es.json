@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Revisión de Worktree",
+    "description": "Revisa los diffs de los carriles de Worktree, añade comentarios por línea, solicita revisiones de modelos entre harnesses, resuelve conflictos y fusiona carriles."
+  }
+}

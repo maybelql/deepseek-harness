@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worktree-Review",
+    "description": "Prüfe Diffs von Worktree-Lanes, füge Zeilenkommentare hinzu, fordere Modell-Gegenprüfungen über Harnesses an, löse Konflikte und merge Lanes."
+  }
+}

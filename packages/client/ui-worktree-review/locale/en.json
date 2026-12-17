@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worktree Review",
+    "description": "Review worktree lane diffs, add line comments, request cross-harness model reviews, resolve conflicts, and merge lanes."
+  }
+}

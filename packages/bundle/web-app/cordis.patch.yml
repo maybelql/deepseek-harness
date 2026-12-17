@@ -545,6 +545,10 @@
     - id: ui-harness-hub
       name: '@deepseek-ai/dsh-client-ui-harness-hub'
 
+    # Worktree Diff review and merge drawer over the worktreeReview Remote namespace.
+    - id: ui-worktree-review
+      name: '@deepseek-ai/dsh-client-ui-worktree-review'
+
     # Region-local More menus: pin or unpin plugin launchers and start a
     # plugin draft.
     - id: entry-customization

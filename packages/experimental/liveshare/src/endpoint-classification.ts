@@ -141,6 +141,13 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'harnesses/checkConnectivity': 'owner-only', // owner settings page self-checks a local harness
   'harnesses/provision': 'owner-only', // owner settings page installs a harness CLI
   'harnesses/login': 'owner-only', // owner settings page signs in to a harness
+  'worktreeReview/dispatchConflictResolution': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/inspectLane': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/mergeLane': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/readDiff': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/requestModelReview': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/restoreCheckpoint': 'owner-only', // owner worktree lane review and merge
+  'worktreeReview/submitReview': 'owner-only', // owner worktree lane review and merge
   'terminal/attach': 'owner-only', // owner terminals
   'terminal/close': 'owner-only', // owner terminals
   'terminal/create': 'owner-only', // owner terminals

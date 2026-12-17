@@ -5,6 +5,8 @@ import productAnalyticsRemote from '@deepseek-ai/dsh-client-product-analytics/re
 export type {} from '@deepseek-ai/dsh-client-product-analytics/remote'
 import agentPresetsRemote from '@deepseek-ai/dsh-agent-preset-registry/remote'
 import harnessesRemote from '@deepseek-ai/dsh-harness-registry/remote'
+import worktreeReviewRemote from '@deepseek-ai/dsh-collab-review-merge/remote'
+export type {} from '@deepseek-ai/dsh-collab-review-merge/remote'
 import userQuestionsRemote from '@deepseek-ai/dsh-user-questions/remote'
 import commandsRemote from '@deepseek-ai/dsh-commands/remote'
 import agentTeamsRemote from '@deepseek-ai/dsh-agent-team/remote'
@@ -113,6 +115,12 @@ export type {
   HarnessInstallState, HarnessLoginEvent, HarnessModelInfo, HarnessOverrides, HarnessPermissionMode, HarnessProbeError,
   HarnessProvisionProgress, HarnessQuota,
 } from '@deepseek-ai/dsh-harness-registry/types'
+// Worktree review vocabulary for the worktreeReview namespace.
+export type {
+  DispatchConflictResolutionResult, LaneDiffFile, LaneDiffSummary, LineComment, MergeLaneRequest, MergeLaneResult,
+  MergeStrategy, ReadDiffOptions, RequestModelReviewRequest, RequestModelReviewResult, ReviewVerdict, SubmitReviewRequest,
+  SubmitReviewResult,
+} from '@deepseek-ai/dsh-collab-review-merge/types'
 export type {} from '@deepseek-ai/dsh-permission-presets/types'
 export type {} from '@deepseek-ai/dsh-settings/types'
 export type {} from '@deepseek-ai/dsh-user-approval/types'
@@ -215,7 +223,8 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const disposers: Array<() => Promise<void>> = []
   try {
     for (const contribution of [
-      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, commandsRemote, agentTeamsRemote, settingsControllerRemote,
+      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, worktreeReviewRemote, commandsRemote, agentTeamsRemote,
+      settingsControllerRemote,
       accountRemote,
       goalsRemote, llmRemote, dynamicRemote, scheduleRemote,
       pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, pluginMarketRemote, pluginRegistryProbeRemote,
