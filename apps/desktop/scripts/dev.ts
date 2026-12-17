@@ -132,20 +132,19 @@ async function main(): Promise<void> {
       { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).trim(),
     pnpmVersion,
   }
+  prepareDevelopmentProject({
+    projectDir: join(DEVELOPMENT_ROOT, 'project'),
+    cliDir: join(REPOSITORY_ROOT, 'apps', 'cli'),
+    hostDir: join(REPOSITORY_ROOT, 'apps', 'desktop-host'),
+    dependencyDir: join(REPOSITORY_ROOT, 'node_modules', '.pnpm', 'node_modules'),
+    release,
+    target: resolveDesktopBuildTarget(),
+  })
   const fastStart = process.env.DSH_DESKTOP_FAST_START === '1'
-    && existsSync(join(DEVELOPMENT_ROOT, 'project', 'package.json'))
     && existsSync(join(developmentRuntimeDirectory(), 'runtime.json'))
   if (fastStart) {
-    console.log('desktop development: fast start, reusing prepared project and primary runtime')
+    console.log('desktop development: fast start, reusing prepared primary runtime')
   } else {
-    prepareDevelopmentProject({
-      projectDir: join(DEVELOPMENT_ROOT, 'project'),
-      cliDir: join(REPOSITORY_ROOT, 'apps', 'cli'),
-      hostDir: join(REPOSITORY_ROOT, 'apps', 'desktop-host'),
-      dependencyDir: join(REPOSITORY_ROOT, 'node_modules', '.pnpm', 'node_modules'),
-      release,
-      target: resolveDesktopBuildTarget(),
-    })
     await preparePrimaryRuntime()
   }
   await launchElectron()
