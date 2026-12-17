@@ -7,6 +7,8 @@ import agentPresetsRemote from '@deepseek-ai/dsh-agent-preset-registry/remote'
 import harnessesRemote from '@deepseek-ai/dsh-harness-registry/remote'
 import worktreeReviewRemote from '@deepseek-ai/dsh-collab-review-merge/remote'
 export type {} from '@deepseek-ai/dsh-collab-review-merge/remote'
+import arenaRemote from '@deepseek-ai/dsh-collab-orchestrator/remote'
+export type {} from '@deepseek-ai/dsh-collab-orchestrator/remote'
 import userQuestionsRemote from '@deepseek-ai/dsh-user-questions/remote'
 import commandsRemote from '@deepseek-ai/dsh-commands/remote'
 import agentTeamsRemote from '@deepseek-ai/dsh-agent-team/remote'
@@ -121,6 +123,12 @@ export type {
   MergeStrategy, ReadDiffOptions, RequestModelReviewRequest, RequestModelReviewResult, ReviewVerdict, SubmitReviewRequest,
   SubmitReviewResult,
 } from '@deepseek-ai/dsh-collab-review-merge/types'
+// Multi-harness Arena vocabulary for the arena namespace.
+export type {
+  ArenaContestantRequest, ArenaContestantState, ArenaMergeStrategy, ArenaPickWinnerRequest, ArenaProjection,
+  ArenaRecord, ArenaRunJudgeRequest, ArenaRunJudgeResult, ArenaStartRequest, ArenaStartResult, ArenaStatus,
+  ArenaVerifyResult, ArenaVerifyStatus,
+} from '@deepseek-ai/dsh-collab-orchestrator/types'
 export type {} from '@deepseek-ai/dsh-permission-presets/types'
 export type {} from '@deepseek-ai/dsh-settings/types'
 export type {} from '@deepseek-ai/dsh-user-approval/types'
@@ -223,7 +231,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const disposers: Array<() => Promise<void>> = []
   try {
     for (const contribution of [
-      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, worktreeReviewRemote, commandsRemote, agentTeamsRemote,
+      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, worktreeReviewRemote, arenaRemote, commandsRemote, agentTeamsRemote,
       settingsControllerRemote,
       accountRemote,
       goalsRemote, llmRemote, dynamicRemote, scheduleRemote,

@@ -13,6 +13,7 @@
   "references": [
     { "path": "../../team/agent-team" },
     { "path": "../../collab/collab-review-merge" },
+    { "path": "../../collab/collab-orchestrator" },
     { "path": "../../client/product-analytics/tsconfig.client.json" },
     {
       "path": "../../../vendor/cordis"

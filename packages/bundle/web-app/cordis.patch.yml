@@ -549,6 +549,10 @@
     - id: ui-worktree-review
       name: '@deepseek-ai/dsh-client-ui-worktree-review'
 
+    # Multi-harness Arena panel over the arena Remote namespace.
+    - id: ui-arena
+      name: '@deepseek-ai/dsh-client-ui-arena'
+
     # Region-local More menus: pin or unpin plugin launchers and start a
     # plugin draft.
     - id: entry-customization

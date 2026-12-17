@@ -141,6 +141,12 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'harnesses/checkConnectivity': 'owner-only', // owner settings page self-checks a local harness
   'harnesses/provision': 'owner-only', // owner settings page installs a harness CLI
   'harnesses/login': 'owner-only', // owner settings page signs in to a harness
+  'arena/getArena': 'owner-only', // owner multi-harness arena contests
+  'arena/listArenas': 'owner-only', // owner multi-harness arena contests
+  'arena/listRosterPresets': 'owner-only', // owner multi-harness arena contests
+  'arena/pickWinner': 'owner-only', // owner multi-harness arena contests
+  'arena/runJudge': 'owner-only', // owner multi-harness arena contests
+  'arena/start': 'owner-only', // owner multi-harness arena contests
   'worktreeReview/dispatchConflictResolution': 'owner-only', // owner worktree lane review and merge
   'worktreeReview/inspectLane': 'owner-only', // owner worktree lane review and merge
   'worktreeReview/mergeLane': 'owner-only', // owner worktree lane review and merge

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "多 Harness 竞技场",
+    "description": "用同一条 Prompt 并发启动 2~4 个 Harness 参赛，对比验收结果，召唤裁判模型点评，并采纳胜出方案的 Worktree。"
+  }
+}
