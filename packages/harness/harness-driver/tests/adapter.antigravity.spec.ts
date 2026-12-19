@@ -1,6 +1,7 @@
 /** Antigravity adapter: ACP handshake, @default model suppression, tool updates, permissions, quota, resume, and cancel. */
 import { expect, it } from 'vitest'
 import { createAntigravityAdapter } from '../src/adapters/antigravity.ts'
+import type { CollabMcpInjection } from '../src/mcp-injection.ts'
 import type { ExternalHarnessEvent, HarnessOpenSessionOptions } from '../src/types.ts'
 import { adapterDependencies, mountAdapterFixture, readLog, waitForLog } from './harness.ts'
 
@@ -149,4 +150,49 @@ it('holds an early cancel until the runtime confirms prompt receipt, then sends 
   expect(result.outcome).toBe('aborted')
   await waitForLog(fixture.logPath, row => row['kind'] === 'session/cancel')
   await session.dispose()
+})
+
+it('scrubs Google credentials and Crashpad pipes before launching agy', async () => {
+  const fixture = await mountAdapterFixture('agy', 'fake-agy.mjs')
+  const adapter = createAntigravityAdapter(adapterDependencies(fixture, {
+    GEMINI_API_KEY: 'explicit-key',
+    GOOGLE_CLOUD_PROJECT: 'cloud-project',
+    ELECTRON_CRASHPAD_PIPE_NAME: 'electron-pipe',
+  }))
+  const session = await adapter.openSession(openOptions())
+  await session.dispose()
+  const spawn = readLog(fixture.logPath).find(row => row['kind'] === 'spawn')
+  expect(spawn).toMatchObject({
+    autoUpdate: 'true',
+    geminiApiKey: null,
+    googleCloudProject: null,
+    crashpadPipe: null,
+  })
+})
+
+it('injects the scoped ACP MCP server into session/new and session/resume, cleaning up on dispose', async () => {
+  const fixture = await mountAdapterFixture('agy', 'fake-agy.mjs')
+  const adapter = createAntigravityAdapter(adapterDependencies(fixture))
+  const server = {
+    name: 'dsh_collab_0123abcd',
+    command: process.execPath,
+    args: ['bridge.mjs', '--port', '45123', '--ticket-file', 'ticket.txt'],
+  }
+  let cleaned = 0
+  const makeInjection = (): CollabMcpInjection => ({
+    kind: 'acp-stdio',
+    server,
+    async cleanup() { cleaned += 1 },
+  })
+  const session = await adapter.openSession(openOptions({ mcpInjection: makeInjection() }))
+  await session.dispose()
+  const resumed = await adapter.openSession(openOptions({
+    mcpInjection: makeInjection(),
+    resume: { nativeSessionId: 'agy-existing' },
+  }))
+  await resumed.dispose()
+  const log = readLog(fixture.logPath)
+  expect(log.find(row => row['kind'] === 'session/new')?.['params']).toMatchObject({ mcpServers: [server] })
+  expect(log.find(row => row['kind'] === 'session/resume')?.['params']).toMatchObject({ mcpServers: [server] })
+  expect(cleaned).toBe(2)
 })

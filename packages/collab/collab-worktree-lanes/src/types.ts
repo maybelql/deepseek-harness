@@ -119,6 +119,66 @@ export interface RemoveLaneOptions {
   readonly cleanupCheckpoints?: boolean
 }
 
+/** One worktree directory discovered under `<repoRoot>/.agents/worktrees`. */
+export interface WorktreeStorageEntry {
+  /** Absolute path of the worktree checkout. */
+  readonly path: string
+  /** Lane id inferred from the checked-out `dsh/<mode>/<slug>` branch, when available. */
+  readonly laneId?: string
+  /** Checked-out branch name, when the worktree is on a branch. */
+  readonly branch?: string
+  /** Whether the worktree belongs to an active registered lane. */
+  readonly isActive: boolean
+  /** Whether `git status --porcelain` reports no changes in the worktree. */
+  readonly isClean: boolean
+  /** Modification time of the worktree root directory in milliseconds since the epoch. */
+  readonly mtimeMs: number
+  /** Estimated regular-file bytes inside the worktree, excluding symlinks and junctions. */
+  readonly estimatedBytes: number
+  /** Dependency directory names realized as junctions or symlinks inside the worktree. */
+  readonly sharedDeps: string[]
+}
+
+/** Storage usage report for the worktree pool and hidden checkpoint refs of a repository. */
+export interface WorktreeStorageReport {
+  /** Canonical repository root that owns the inspected worktrees. */
+  readonly repositoryRoot: string
+  /** Worktree storage entries ordered by directory name. */
+  readonly entries: WorktreeStorageEntry[]
+  /** Sum of {@link WorktreeStorageEntry.estimatedBytes} over all entries. */
+  readonly totalEstimatedBytes: number
+  /** Hidden checkpoint refs whose lane has no worktree in the pool. */
+  readonly orphanCheckpointRefs: string[]
+}
+
+/** Options accepted when reclaiming worktree storage. */
+export interface ReclaimStorageOptions {
+  /** Preview eligible removals without deleting anything; defaults to true. */
+  readonly dryRun?: boolean
+  /** Minimum worktree root age in days before reclamation; defaults to 0 (no age limit). */
+  readonly minAgeDays?: number
+  /** Worktree paths that belong to active lanes and must never be removed. */
+  readonly activeLanePaths?: ReadonlySet<string>
+}
+
+/** Outcome of inspecting and reclaiming worktree storage. */
+export interface ReclaimStorageResult {
+  /** Whether the call only previewed removals. */
+  readonly dryRun: boolean
+  /** Clean, inactive, old-enough worktrees removed or selected for removal. */
+  readonly removedWorktrees: string[]
+  /** Dirty worktrees retained because they contain uncommitted changes or untracked files. */
+  readonly skippedDirtyWorktrees: string[]
+  /** Worktrees retained because they are in {@link ReclaimStorageOptions.activeLanePaths}. */
+  readonly skippedActiveWorktrees: string[]
+  /** Worktrees retained because they are younger than {@link ReclaimStorageOptions.minAgeDays}. */
+  readonly skippedRecentWorktrees: string[]
+  /** Hidden checkpoint refs removed or selected for removal. */
+  readonly removedCheckpointRefs: string[]
+  /** Estimated bytes of worktrees removed or selected for removal. */
+  readonly reclaimedBytes: number
+}
+
 /** Client-visible state of the lane bound to a Session. */
 export interface WorktreeLaneProjection {
   /** Lane identifier. */

@@ -1,7 +1,10 @@
 /** One harness card: install, sign-in, models, probe notes, self-check outcome, and the harness's own actions. */
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
-import type { HarnessConnectivityResult, HarnessDescriptor, HarnessPermissionMode } from '@deepseek-ai/dsh-api-remotes/client'
+import type {
+  HarnessConnectivityResult, HarnessDescriptor, HarnessPermissionMode, HarnessProvisionProgress,
+} from '@deepseek-ai/dsh-api-remotes/client'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HarnessLoginState } from './hub-store.ts'
 import type { HarnessHubKey } from './locales.ts'
 import type { HarnessHubSectionProps } from './HarnessHubSection.tsx'
 import css from './HarnessHubSection.module.css'
@@ -30,6 +33,10 @@ export interface HarnessCardProps {
   busy: boolean
   /** The last self-check outcome, when one ran. */
   check: HarnessConnectivityResult | undefined
+  /** Latest provisioning progress, when an install is running or settled. */
+  provisioning: HarnessProvisionProgress | undefined
+  /** Latest interactive sign-in output, when a login flow ran. */
+  loginState: HarnessLoginState | undefined
   /** Message of the harness's last failed action, when it failed. */
   actionError: string | undefined
   /** The namespace translate. */
@@ -42,6 +49,10 @@ export interface HarnessCardProps {
   saveBinaryPath: (id: string, value: string | null) => Promise<void>
   /** Persist or clear the harness's default permission mode. */
   savePermissionMode: (id: string, mode: HarnessPermissionMode | null) => Promise<void>
+  /** Provision the harness executable, streaming stage progress. */
+  provision: (id: string) => Promise<void>
+  /** Start the harness's interactive sign-in flow. */
+  login: (id: string) => Promise<void>
 }
 
 /**
@@ -52,7 +63,8 @@ export interface HarnessCardProps {
  * @returns the card element.
  */
 export function HarnessCard({
-  descriptor, busy, check, actionError, t, refresh, runCheck, saveBinaryPath, savePermissionMode,
+  descriptor, busy, check, provisioning, loginState, actionError, t, refresh, runCheck, saveBinaryPath,
+  savePermissionMode, provision, login,
 }: HarnessCardProps): ReactNode {
   const [pathFormOpen, setPathFormOpen] = useState(false)
   const [pathDraft, setPathDraft] = useState('')
@@ -73,6 +85,17 @@ export function HarnessCard({
     : check.ok
       ? `${t('selfCheckOk')} · ${check.detail} · ${String(check.durationMs)} ms`
       : `${t('selfCheckFailed')} · ${check.reason}`
+  const canAutoProvision = install.kind === 'not-installed' && install.canAutoProvision
+  const canCliLogin = auth.kind === 'unauthenticated' && auth.loginAction === 'cli-login'
+  const provisionRunning = provisioning !== undefined && provisioning.stage !== 'done' && provisioning.stage !== 'failed'
+  const loginRunning = loginState !== undefined && !loginState.done && loginState.error === undefined
+  let provisionText = ''
+  let provisionPercent: string | undefined
+  if (provisioning !== undefined) {
+    provisionPercent = provisioning.percent === undefined ? undefined : String(provisioning.percent)
+    const percentSuffix = provisionPercent === undefined ? '' : ` · ${provisionPercent}%`
+    provisionText = `${t('provisionProgress', { stage: provisioning.stage, message: provisioning.message })}${percentSuffix}`
+  }
   const openPathForm = useCallback((): void => {
     setPathDraft(descriptor.overrides.binaryPath ?? '')
     setPathFormOpen(true)
@@ -86,6 +109,12 @@ export function HarnessCard({
   const handleCheck = useCallback((): void => {
     void runCheck(descriptor.id)
   }, [descriptor.id, runCheck])
+  const handleProvision = useCallback((): void => {
+    void provision(descriptor.id)
+  }, [descriptor.id, provision])
+  const handleLogin = useCallback((): void => {
+    void login(descriptor.id)
+  }, [descriptor.id, login])
   const handleClearPath = useCallback((): void => {
     void saveBinaryPath(descriptor.id, null)
   }, [descriptor.id, saveBinaryPath])
@@ -112,6 +141,9 @@ export function HarnessCard({
         : install.kind === 'not-installed' ? <p className={css.line}>
           <span className={css.lineLabel}>{t('notInstalled')}</span>
           <span className={css.secondary}>{`${t('installHint')} ${install.provisionHint}`}</span>
+          {canAutoProvision && <Button variant="outline" size="sm" disabled={busy} onClick={handleProvision}>
+            {provisionRunning ? t('installing') : t('installNow')}
+          </Button>}
         </p>
           : <p className={css.line}>
             <span className={css.lineLabel}>{t('installFailed')}</span>
@@ -131,8 +163,26 @@ export function HarnessCard({
         : auth.kind === 'unauthenticated' ? <p className={css.line}>
           <span className={css.lineLabel}>{t('signedOut')}</span>
           <span className={css.secondary}>{t(LOGIN_HINT_KEYS[auth.loginAction])}</span>
+          {canCliLogin && <Button variant="outline" size="sm" disabled={busy} onClick={handleLogin}>
+            {loginRunning ? t('signingIn') : t('signIn')}
+          </Button>}
         </p>
           : <p className={css.line}><span className={css.lineLabel}>{t('authUnknown')}</span></p>}
+      {provisioning !== undefined && <p className={css.statusLine} role="status"
+        data-provision-progress={provisioning.stage} data-provision-percent={provisionPercent}>
+        {provisionText}
+      </p>}
+      {loginState !== undefined && <div className={css.loginPanel} data-harness-login="">
+        {loginState.url !== undefined && <p className={css.line}>
+          <span className={css.lineLabel}>{t('loginUrl')}</span>
+          <code className={css.path}>{loginState.url}</code>
+        </p>}
+        {loginState.code !== undefined && <p className={css.line}>
+          <span className={css.lineLabel}>{t('loginCode')}</span>
+          <code className={css.path}>{loginState.code}</code>
+        </p>}
+        {loginState.done && <p className={css.statusLine} role="status">{t('loginDone')}</p>}
+      </div>}
       <details className={css.models}>
         <summary className={css.modelsSummary}>{`${t('models')}: ${String(models.length)}`}</summary>
         {models.length === 0 ? <p className={css.secondary}>{t('noModels')}</p> : (

@@ -6,7 +6,7 @@
  * strategies, and the conflict-resolution branch.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import {
@@ -200,6 +200,53 @@ describe('WorktreeReviewDrawer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: en['review.approve'] }))
     expect(actions.submitReview).toHaveBeenCalledWith({ verdict: 'approve', summary: '', comments: [] })
+  })
+
+  it('selects a multi-line range with Shift-click and saves one range comment', () => {
+    view()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on line 43' }))
+    expect(document.querySelector('[data-diff-draft]')?.textContent).toContain('L43')
+    fireEvent.click(screen.getByRole('button', { name: 'Comment on line 44' }), { shiftKey: true })
+    expect(document.querySelector('[data-diff-draft]')?.textContent).toContain('L43-L44')
+    const endLine = screen.getByRole('spinbutton', { name: en['review.endLine'] }) as HTMLInputElement
+    expect(endLine.value).toBe('44')
+    fireEvent.change(screen.getByPlaceholderText(en['review.commentBodyPlaceholder']), {
+      target: { value: 'Cover the whole addition.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: en['review.saveComment'] }))
+
+    const draft = document.querySelector<HTMLElement>('[data-draft-comment]')
+    expect(draft?.textContent).toContain('Line 43-44')
+    expect(draft?.textContent).toContain('Cover the whole addition.')
+    expect(document.querySelector('[data-diff-draft]')).toBeNull()
+  })
+
+  it('starts and extends a range from line-number buttons', () => {
+    view()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select line 43' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select line 44' }), { shiftKey: true })
+    const draft = document.querySelector<HTMLElement>('[data-diff-draft]')
+    expect(draft?.textContent).toContain('L43-L44')
+    expect(draft?.getAttribute('data-start-line')).toBe('43')
+    expect(draft?.getAttribute('data-end-line')).toBe('44')
+  })
+
+  it('defers the visible busy label by 200 ms while disabling immediately', () => {
+    vi.useFakeTimers()
+    try {
+      const actions = view()
+      act(() => { actions.store.set(initialState({ busy: ['submitReview'] })) })
+      const disabled = screen.getByRole<HTMLButtonElement>('button', { name: en['review.approve'] })
+      expect(disabled.disabled).toBe(true)
+      act(() => { vi.advanceTimersByTime(199) })
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: en['review.approve'] }).disabled).toBe(true)
+      act(() => { vi.advanceTimersByTime(1) })
+      expect(screen.getByRole('button', { name: en['review.submitting'] })).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('requests a model review with the selected harness and focus', () => {

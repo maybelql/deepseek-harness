@@ -9,8 +9,8 @@ import type { HarnessCliSession } from '@deepseek-ai/dsh-harness-registry'
 import type { HarnessPermissionMode } from '@deepseek-ai/dsh-harness-registry'
 import type {
   ExternalHarnessEvent, HarnessAdapterDependencies, HarnessApprovalOption,
-  HarnessQuestion, HarnessQuestionAnswer, HarnessRuntimeAdapter, HarnessRuntimeSession,
-  HarnessTurnInput, HarnessTurnResult,
+  HarnessQuestion, HarnessQuestionAnswer, HarnessOpenSessionOptions, HarnessRuntimeAdapter,
+  HarnessRuntimeSession, HarnessTurnInput, HarnessTurnResult,
 } from '../types.ts'
 import {
   asRecord, binaryProgram, createTurnAbort, detectQuotaExhaustion, errorMessage, inputArguments,
@@ -177,16 +177,29 @@ function adapterErrorDetail(error: unknown): string {
   return message
 }
 
+/** Build the Codex `config.mcp_servers` payload for a prepared HTTP injection. */
+function codexMcpConfig(
+  injection: HarnessOpenSessionOptions['mcpInjection'],
+): Record<string, unknown> | undefined {
+  if (injection === undefined || injection.kind !== 'codex-http') return undefined
+  return { mcp_servers: injection.mcpServers }
+}
+
 /** Build a Codex runtime adapter. */
 export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRuntimeAdapter {
   return {
     harnessId: 'codex',
     async openSession(options): Promise<HarnessRuntimeSession> {
-      if (options.signal.aborted) throw new Error('Codex session cancelled before start')
+      if (options.signal.aborted) {
+        await options.mcpInjection?.cleanup()
+        throw new Error('Codex session cancelled before start')
+      }
       const abort: TurnAbortBridge = createTurnAbort(options.signal)
       const cli = openAdapterCli(deps, abort.signal)
       const binary = binaryProgram(deps, options, 'codex')
       const env = mergeEnvironment(deps.env, options.env)
+      const injection = options.mcpInjection
+      const mcpConfig = codexMcpConfig(injection)
       let session: HarnessCliSession
       try {
         session = await cli.openSession([binary, 'app-server', '--listen', 'stdio://'], { cwd: options.cwd, env })
@@ -198,6 +211,7 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       } catch (error) {
         await cli.release()
         abort.dispose()
+        await injection?.cleanup()
         throw error
       }
 
@@ -210,6 +224,7 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
           ...(model === undefined ? {} : { model }),
           approvalPolicy: permission.approvalPolicy,
           sandbox: permission.sandbox,
+          ...(mcpConfig === undefined ? {} : { config: mcpConfig }),
         }
         if (options.resume !== undefined) {
           const answer = asRecord(await session.request('thread/resume', {
@@ -237,6 +252,7 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       } catch (error) {
         await cli.release()
         abort.dispose()
+        await injection?.cleanup()
         throw error
       }
 
@@ -488,7 +504,11 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       const dispose = (): Promise<void> => {
         disposePromise ??= (async () => {
           abort.dispose()
-          await cli.release()
+          try {
+            await cli.release()
+          } finally {
+            await injection?.cleanup()
+          }
         })()
         return disposePromise
       }

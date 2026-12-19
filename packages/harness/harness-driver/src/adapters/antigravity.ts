@@ -10,6 +10,7 @@ import type {
   ExternalHarnessEvent, HarnessAdapterDependencies, HarnessApprovalOption, HarnessOpenSessionOptions,
   HarnessRuntimeAdapter, HarnessRuntimeSession, HarnessTurnInput, HarnessTurnResult,
 } from '../types.ts'
+import { scrubAntigravityAcpEnvironment } from './env-sanitizer.ts'
 import {
   asRecord, binaryProgram, createTurnAbort, detectQuotaExhaustion, errorMessage, inputArguments,
   LONG_REQUEST_TIMEOUT_MS, mergeEnvironment, modelArgument, openAdapterCli, signalAborted, textOfContent,
@@ -83,14 +84,25 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
   return {
     harnessId: 'antigravity',
     async openSession(options): Promise<HarnessRuntimeSession> {
-      if (options.signal.aborted) throw new Error('Antigravity session cancelled before start')
+      if (options.signal.aborted) {
+        await options.mcpInjection?.cleanup()
+        throw new Error('Antigravity session cancelled before start')
+      }
       const abort: TurnAbortBridge = createTurnAbort(options.signal)
       const cli = openAdapterCli(deps, abort.signal)
       const binary = binaryProgram(deps, options, 'agy')
-      const env = mergeEnvironment(deps.env, options.env, DISABLE_AUTO_UPDATE_ENV)
+      const env: Record<string, string | undefined> = {
+        ...mergeEnvironment(deps.env, options.env, DISABLE_AUTO_UPDATE_ENV),
+      }
+      const removed = scrubAntigravityAcpEnvironment(env, process.env)
+      for (const key of removed) env[key] = undefined
+      // Undefined entries are explicit tombstones that childEnv removes from the inherited environment.
+      const spawnEnv = env as unknown as Readonly<Record<string, string>>
+      const injection = options.mcpInjection
+      const mcpServers = injection?.kind === 'acp-stdio' ? [injection.server] : []
       let session: HarnessCliSession
       try {
-        session = await cli.openSession(antigravityArgv(binary, options), { cwd: options.cwd, env })
+        session = await cli.openSession(antigravityArgv(binary, options), { cwd: options.cwd, env: spawnEnv })
         await session.request('initialize', {
           protocolVersion: 1,
           clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
@@ -99,6 +111,7 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
       } catch (error) {
         await cli.release()
         abort.dispose()
+        await injection?.cleanup()
         throw error
       }
 
@@ -108,7 +121,7 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
           const answer = asRecord(await session.request('session/resume', {
             sessionId: options.resume.nativeSessionId,
             cwd: options.cwd,
-            mcpServers: [],
+            mcpServers,
           }, { timeoutMs: deps.requestTimeoutMs }))
           const resumedId = answer?.['sessionId']
           nativeSessionId = typeof resumedId === 'string' && resumedId !== ''
@@ -117,7 +130,7 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
         } else {
           const answer = asRecord(await session.request('session/new', {
             cwd: options.cwd,
-            mcpServers: [],
+            mcpServers,
           }, { timeoutMs: deps.requestTimeoutMs }))
           const createdId = answer?.['sessionId']
           if (typeof createdId !== 'string' || createdId === '') {
@@ -136,6 +149,7 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
       } catch (error) {
         await cli.release()
         abort.dispose()
+        await injection?.cleanup()
         throw error
       }
 
@@ -258,7 +272,11 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
       const dispose = (): Promise<void> => {
         disposePromise ??= (async () => {
           abort.dispose()
-          await cli.release()
+          try {
+            await cli.release()
+          } finally {
+            await injection?.cleanup()
+          }
         })()
         return disposePromise
       }

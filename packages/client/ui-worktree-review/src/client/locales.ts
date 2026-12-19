@@ -8,6 +8,9 @@ export const NS = 'worktreeReview'
 /** Simplified Chinese dictionary and key source. */
 export const zh = {
   title: 'Worktree 审查',
+  'tab.title': 'Diff 审查与合并',
+  'guide.title': 'Diff 审查与合并',
+  'guide.description': '审查 Worktree 车道的 Diff 并合并到目标分支',
   refresh: '刷新',
   loading: '正在读取车道…',
   loadFailed: '读取车道失败：{message}',
@@ -29,6 +32,9 @@ export const zh = {
   'diff.comment': '批注',
   'diff.commentLine': '为第 {line} 行添加批注',
   'diff.commentRange': '第 {range} 行',
+  'diff.selectLine': '选择第 {line} 行',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': '起始 Turn',
   'checkpoint.toTurn': '结束 Turn',
   'checkpoint.apply': '读取区间 Diff',
@@ -86,6 +92,9 @@ export type WorktreeReviewKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en: Record<WorktreeReviewKey, string> = {
   title: 'Worktree review',
+  'tab.title': 'Worktree Review',
+  'guide.title': 'Worktree Review',
+  'guide.description': 'Review worktree lane diffs and merge them into the target branch',
   refresh: 'Refresh',
   loading: 'Reading lane…',
   loadFailed: 'Failed to load lane: {message}',
@@ -107,6 +116,9 @@ export const en: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Comment',
   'diff.commentLine': 'Comment on line {line}',
   'diff.commentRange': 'Line {range}',
+  'diff.selectLine': 'Select line {line}',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'From turn',
   'checkpoint.toTurn': 'To turn',
   'checkpoint.apply': 'Read range diff',
@@ -161,6 +173,9 @@ export const en: Record<WorktreeReviewKey, string> = {
 /** Japanese dictionary, checked against the English keys. */
 export const ja: Record<WorktreeReviewKey, string> = {
   title: 'Worktree レビュー',
+  'tab.title': 'Diff レビューとマージ',
+  'guide.title': 'Diff レビューとマージ',
+  'guide.description': 'Worktree レーンの Diff を確認して対象ブランチにマージ',
   refresh: '更新',
   loading: 'レーンを読み込んでいます…',
   loadFailed: 'レーンの読み込みに失敗しました: {message}',
@@ -182,6 +197,9 @@ export const ja: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'コメント',
   'diff.commentLine': '{line} 行目にコメント',
   'diff.commentRange': '{range} 行目',
+  'diff.selectLine': '行 {line} を選択',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': '開始ターン',
   'checkpoint.toTurn': '終了ターン',
   'checkpoint.apply': '範囲の Diff を読み込む',
@@ -236,6 +254,9 @@ export const ja: Record<WorktreeReviewKey, string> = {
 /** Spanish dictionary, checked against the English keys. */
 export const es: Record<WorktreeReviewKey, string> = {
   title: 'Revisión de Worktree',
+  'tab.title': 'Revisión y fusión de diff',
+  'guide.title': 'Revisión y fusión de diff',
+  'guide.description': 'Revisar los diffs de la rama de worktree y fusionarlos en la rama de destino',
   refresh: 'Actualizar',
   loading: 'Leyendo carril…',
   loadFailed: 'No se pudo cargar el carril: {message}',
@@ -257,6 +278,9 @@ export const es: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Comentar',
   'diff.commentLine': 'Comentar la línea {line}',
   'diff.commentRange': 'Línea {range}',
+  'diff.selectLine': 'Seleccionar línea {line}',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'Turno inicial',
   'checkpoint.toTurn': 'Turno final',
   'checkpoint.apply': 'Leer diff del rango',
@@ -311,6 +335,9 @@ export const es: Record<WorktreeReviewKey, string> = {
 /** French dictionary, checked against the English keys. */
 export const fr: Record<WorktreeReviewKey, string> = {
   title: 'Revue de Worktree',
+  'tab.title': 'Revue et fusion du diff',
+  'guide.title': 'Revue et fusion du diff',
+  'guide.description': 'Examiner les diffs des pistes worktree et les fusionner dans la branche cible',
   refresh: 'Actualiser',
   loading: 'Lecture de la voie…',
   loadFailed: 'Échec du chargement de la voie : {message}',
@@ -332,6 +359,9 @@ export const fr: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Commenter',
   'diff.commentLine': 'Commenter la ligne {line}',
   'diff.commentRange': 'Ligne {range}',
+  'diff.selectLine': 'Sélectionner la ligne {line}',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'Tour de début',
   'checkpoint.toTurn': 'Tour de fin',
   'checkpoint.apply': 'Lire le diff de la plage',
@@ -386,6 +416,9 @@ export const fr: Record<WorktreeReviewKey, string> = {
 /** German dictionary, checked against the English keys. */
 export const de: Record<WorktreeReviewKey, string> = {
   title: 'Worktree-Review',
+  'tab.title': 'Diff-Überprüfung & Zusammenführung',
+  'guide.title': 'Diff-Überprüfung & Zusammenführung',
+  'guide.description': 'Worktree-Lane-Diffs prüfen und in den Ziel-Branch zusammenführen',
   refresh: 'Aktualisieren',
   loading: 'Lane wird gelesen…',
   loadFailed: 'Lane konnte nicht geladen werden: {message}',
@@ -407,6 +440,9 @@ export const de: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Kommentieren',
   'diff.commentLine': 'Zeile {line} kommentieren',
   'diff.commentRange': 'Zeile {range}',
+  'diff.selectLine': 'Zeile {line} auswählen',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'Startrunde',
   'checkpoint.toTurn': 'Endrunde',
   'checkpoint.apply': 'Bereichs-Diff lesen',
@@ -461,6 +497,9 @@ export const de: Record<WorktreeReviewKey, string> = {
 /** Russian dictionary, checked against the English keys. */
 export const ru: Record<WorktreeReviewKey, string> = {
   title: 'Проверка Worktree',
+  'tab.title': 'Проверка и слияние diff',
+  'guide.title': 'Проверка и слияние diff',
+  'guide.description': 'Просматривайте diff веток worktree и сливайте их в целевую ветку',
   refresh: 'Обновить',
   loading: 'Чтение ветки…',
   loadFailed: 'Не удалось загрузить ветку: {message}',
@@ -482,6 +521,9 @@ export const ru: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Комментировать',
   'diff.commentLine': 'Комментарий к строке {line}',
   'diff.commentRange': 'Строка {range}',
+  'diff.selectLine': 'Выбрать строку {line}',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'Начальный раунд',
   'checkpoint.toTurn': 'Конечный раунд',
   'checkpoint.apply': 'Прочитать diff диапазона',
@@ -536,6 +578,9 @@ export const ru: Record<WorktreeReviewKey, string> = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt: Record<WorktreeReviewKey, string> = {
   title: 'Revisão de Worktree',
+  'tab.title': 'Revisão e mesclagem de diff',
+  'guide.title': 'Revisão e mesclagem de diff',
+  'guide.description': 'Revise os diffs da faixa de worktree e mescle-os na branch de destino',
   refresh: 'Atualizar',
   loading: 'Lendo faixa…',
   loadFailed: 'Falha ao carregar a faixa: {message}',
@@ -557,6 +602,9 @@ export const pt: Record<WorktreeReviewKey, string> = {
   'diff.comment': 'Comentar',
   'diff.commentLine': 'Comentar na linha {line}',
   'diff.commentRange': 'Linha {range}',
+  'diff.selectLine': 'Selecionar linha {line}',
+  'diff.lineNumber': 'L{line}',
+  'diff.lineRange': 'L{start}-L{end}',
   'checkpoint.fromTurn': 'Turno inicial',
   'checkpoint.toTurn': 'Turno final',
   'checkpoint.apply': 'Ler diff do intervalo',

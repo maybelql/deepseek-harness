@@ -46,6 +46,8 @@ interface FaceHandlers {
   refresh?: (id: string) => Promise<unknown>
   updateConfig?: (id: string, patch: { binaryPath?: string | null; defaultPermissionMode?: string | null }) => Promise<unknown>
   checkConnectivity?: (id: string) => Promise<unknown>
+  provision?: (id: string) => AsyncIterable<unknown>
+  login?: (id: string) => AsyncIterable<unknown>
 }
 
 /** The spec's bench: one Context whose `harnesses` Remote answers through `handlers`, and a controller over it. */
@@ -74,6 +76,18 @@ async function bench(handlers: FaceHandlers = {}) {
         ok: true,
         value: { ok: true, detail: 'handshake ok', durationMs: 5 },
       })))(id)
+    },
+    provision: (id: string) => {
+      calls.push(`provision:${id}`)
+      return (handlers.provision ?? (() => (async function* () {
+        yield { harnessId: asId(id), stage: 'done', message: 'installed' }
+      })()))(id)
+    },
+    login: (id: string) => {
+      calls.push(`login:${id}`)
+      return (handlers.login ?? (() => (async function* () {
+        yield { kind: 'done', text: id }
+      })()))(id)
     },
   }
   const ctx = new Context()
@@ -350,5 +364,78 @@ describe('HarnessHubController', () => {
     await b.controller.savePermissionMode('dsh', 'plan')
     expect(b.controller.store.getSnapshot().actionErrors.dsh).toBeUndefined()
     expect(b.controller.store.getSnapshot().harnesses[0]!.overrides.defaultPermissionMode).toBe('plan')
+  })
+
+  it('streams provisioning progress and records a failed stage', async () => {
+    const b = await bench({
+      provision: () => (async function* () {
+        yield { harnessId: asId('codex'), stage: 'checking', message: 'Checking tools' }
+        yield { harnessId: asId('codex'), stage: 'downloading', message: 'Fetching', percent: 40 }
+      })(),
+    })
+
+    await b.controller.provision('codex')
+
+    expect(b.calls).toEqual(['provision:codex'])
+    expect(b.controller.store.getSnapshot()).toMatchObject({
+      provisioning: { codex: { harnessId: asId('codex'), stage: 'downloading', message: 'Fetching', percent: 40 } },
+      busy: [],
+    })
+    expect(b.controller.store.getSnapshot().actionErrors.codex).toBeUndefined()
+
+    const failed = await bench({
+      provision: () => (async function* () {
+        yield { harnessId: asId('codex'), stage: 'failed', message: 'npm failed' }
+      })(),
+    })
+    await failed.controller.provision('codex')
+    expect(failed.controller.store.getSnapshot().provisioning.codex).toMatchObject({ stage: 'failed', message: 'npm failed' })
+    expect(failed.controller.store.getSnapshot().actionErrors.codex).toBe('npm failed')
+    expect(failed.controller.store.getSnapshot().busy).toEqual([])
+  })
+
+  it('streams login URL, device code, completion, and failure events', async () => {
+    const b = await bench({
+      login: () => (async function* () {
+        yield { kind: 'url', text: 'https://login.example.com/device' }
+        yield { kind: 'code', text: 'ABCD-1234' }
+        yield { kind: 'done', text: 'ok' }
+      })(),
+    })
+
+    await b.controller.login('codex')
+
+    expect(b.calls).toEqual(['login:codex'])
+    expect(b.controller.store.getSnapshot().logins.codex).toEqual({
+      url: 'https://login.example.com/device', code: 'ABCD-1234', done: true,
+    })
+    expect(b.controller.store.getSnapshot().busy).toEqual([])
+
+    const failed = await bench({
+      login: () => (async function* () {
+        yield { kind: 'error', text: 'login refused' }
+      })(),
+    })
+    await failed.controller.login('codex')
+    expect(failed.controller.store.getSnapshot().logins.codex).toMatchObject({ error: 'login refused', done: false })
+    expect(failed.controller.store.getSnapshot().actionErrors.codex).toBe('login refused')
+    expect(failed.controller.store.getSnapshot().busy).toEqual([])
+  })
+
+  it('treats a thrown stream as a refusal and refuses re-entry while busy', async () => {
+    const gate = Promise.withResolvers<undefined>()
+    const b = await bench({
+      provision: () => (async function* () {
+        await gate.promise
+        throw new Error('stream lost')
+      })(),
+    })
+    const running = b.controller.provision('codex')
+    await b.controller.provision('codex')
+    gate.resolve(undefined)
+    await running
+    expect(b.calls).toEqual(['provision:codex'])
+    expect(b.controller.store.getSnapshot().actionErrors.codex).toBe('stream lost')
+    expect(b.controller.store.getSnapshot().busy).toEqual([])
   })
 })

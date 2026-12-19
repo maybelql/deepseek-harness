@@ -13,9 +13,22 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // endpoint keys (via the assembly's /remote re-export) into this program.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {
-  HarnessConnectivityResult, HarnessDescriptor, HarnessId, HarnessPermissionMode,
+  HarnessConnectivityResult, HarnessDescriptor, HarnessId, HarnessLoginEvent, HarnessPermissionMode,
+  HarnessProvisionProgress,
 } from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+
+/** Latest sign-in flow output collected for one harness. */
+export interface HarnessLoginState {
+  /** OAuth or device sign-in URL reported by the harness. */
+  readonly url?: string
+  /** Device verification code reported by the harness. */
+  readonly code?: string
+  /** Failure text reported by the sign-in flow. */
+  readonly error?: string
+  /** Whether the harness reported a completed sign-in. */
+  readonly done: boolean
+}
 
 /** The Harnesses section's snapshot. */
 export interface HarnessHubState {
@@ -27,6 +40,10 @@ export interface HarnessHubState {
   readonly busy: readonly HarnessId[]
   /** Last self-check outcome per harness id. */
   readonly checks: Readonly<Record<string, HarnessConnectivityResult | undefined>>
+  /** Latest provisioning progress item per harness id. */
+  readonly provisioning: Readonly<Record<string, HarnessProvisionProgress | undefined>>
+  /** Latest sign-in flow output per harness id. */
+  readonly logins: Readonly<Record<string, HarnessLoginState | undefined>>
   /** Message of the last failed per-harness action, cleared when the next action for that harness succeeds. */
   readonly actionErrors: Readonly<Record<string, string | undefined>>
 }
@@ -37,6 +54,8 @@ const INITIAL: HarnessHubState = {
   harnesses: [],
   busy: [],
   checks: {},
+  provisioning: {},
+  logins: {},
   actionErrors: {},
 }
 
@@ -162,6 +181,61 @@ export class HarnessHubController {
     }))
   }
 
+  /**
+   * Provision one harness executable, streaming stage progress into the snapshot.
+   * @param id - the harness to install; refused while it is busy.
+   * @returns once the progress stream settles; a failure lands in `actionErrors[id]`.
+   */
+  async provision(id: string): Promise<void> {
+    const current = this.store.getSnapshot()
+    await this.runStreamAction<HarnessProvisionProgress>(
+      id,
+      () => this.ctx.remote.harnesses.provision(asHarnessId(id)),
+      { provisioning: { ...current.provisioning, [id]: undefined } },
+      (item) => {
+        const after = this.store.getSnapshot()
+        return {
+          provisioning: { ...after.provisioning, [id]: item },
+          ...(item.stage === 'failed'
+            ? { actionErrors: { ...after.actionErrors, [id]: item.message } }
+            : {}),
+        }
+      },
+    )
+  }
+
+  /**
+   * Run one harness's interactive sign-in flow, collecting its URLs, device
+   * codes, and completion outcome.
+   * @param id - the harness to sign in to; refused while it is busy.
+   * @returns once the login stream settles; a failure lands in `actionErrors[id]`.
+   */
+  async login(id: string): Promise<void> {
+    const current = this.store.getSnapshot()
+    await this.runStreamAction<HarnessLoginEvent>(
+      id,
+      () => this.ctx.remote.harnesses.login(asHarnessId(id)),
+      { logins: { ...current.logins, [id]: { done: false } } },
+      (event) => {
+        const after = this.store.getSnapshot()
+        const previous = after.logins[id] ?? { done: false }
+        if (event.kind === 'url') {
+          return { logins: { ...after.logins, [id]: { ...previous, url: event.text } } }
+        }
+        if (event.kind === 'code') {
+          return { logins: { ...after.logins, [id]: { ...previous, code: event.text } } }
+        }
+        if (event.kind === 'done') {
+          return { logins: { ...after.logins, [id]: { ...previous, done: true } } }
+        }
+        return {
+          logins: { ...after.logins, [id]: { ...previous, error: event.text } },
+          actionErrors: { ...after.actionErrors, [id]: event.text },
+        }
+      },
+    )
+  }
+
   /** Publish a fresh roster and drop keyed entries whose harness disappeared. */
   private applyRoster(value: readonly HarnessDescriptor[]): void {
     const ids = new Set<string>(value.map(descriptor => descriptor.id))
@@ -171,6 +245,8 @@ export class HarnessHubController {
       error: null,
       harnesses: value,
       checks: pruneIds(after.checks, ids),
+      provisioning: pruneIds(after.provisioning, ids),
+      logins: pruneIds(after.logins, ids),
       actionErrors: pruneIds(after.actionErrors, ids),
     })
   }
@@ -204,6 +280,36 @@ export class HarnessHubController {
         busy: after.busy.filter(member => member !== id),
         actionErrors: { ...after.actionErrors, [id]: errorMessage(error) },
       })
+    }
+  }
+
+  /**
+   * Run one per-harness streaming action with the same busy/error contract as
+   * {@link runAction}, publishing every yielded item into the snapshot.
+   */
+  private async runStreamAction<Item>(
+    id: string,
+    call: () => AsyncIterable<Item>,
+    start: Partial<HarnessHubState>,
+    accept: (item: Item) => Partial<HarnessHubState>,
+  ): Promise<void> {
+    const before = this.store.getSnapshot()
+    if (before.busy.some(member => member === id)) return
+    this.set({
+      busy: [...before.busy, asHarnessId(id)],
+      actionErrors: { ...before.actionErrors, [id]: undefined },
+      ...start,
+    })
+    try {
+      for await (const item of call()) {
+        this.set(accept(item))
+      }
+    } catch (error) {
+      const after = this.store.getSnapshot()
+      this.set({ actionErrors: { ...after.actionErrors, [id]: errorMessage(error) } })
+    } finally {
+      const after = this.store.getSnapshot()
+      this.set({ busy: after.busy.filter(member => member !== id) })
     }
   }
 }

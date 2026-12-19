@@ -71,6 +71,8 @@ function claudeArgv(binary: string, options: HarnessOpenSessionOptions, nativeSe
   const model = modelArgument(options.model)
   if (model !== undefined) argv.push('--model', model)
   argv.push(...permissionArgs(options.permissionMode))
+  const injection = options.mcpInjection
+  if (injection?.kind === 'claude-config-file') argv.push('--mcp-config', injection.configPath)
   return argv
 }
 
@@ -128,12 +130,16 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
   return {
     harnessId: 'claude',
     async openSession(options): Promise<HarnessRuntimeSession> {
-      if (options.signal.aborted) throw new Error('Claude session cancelled before start')
+      if (options.signal.aborted) {
+        await options.mcpInjection?.cleanup()
+        throw new Error('Claude session cancelled before start')
+      }
       const abort: TurnAbortBridge = createTurnAbort(options.signal)
       const cli = openAdapterCli(deps, abort.signal)
       const binary = binaryProgram(deps, options, 'claude')
       const env = mergeEnvironment(deps.env, options.env)
       const nativeSessionId = options.resume?.nativeSessionId ?? randomUUID()
+      const injection = options.mcpInjection
       let session: HarnessCliSession
       try {
         session = await cli.openSession(claudeArgv(binary, options, nativeSessionId), {
@@ -144,6 +150,7 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
       } catch (error) {
         await cli.release()
         abort.dispose()
+        await injection?.cleanup()
         throw error
       }
 
@@ -472,7 +479,11 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
       const dispose = (): Promise<void> => {
         disposePromise ??= (async () => {
           abort.dispose()
-          await cli.release()
+          try {
+            await cli.release()
+          } finally {
+            await injection?.cleanup()
+          }
         })()
         return disposePromise
       }

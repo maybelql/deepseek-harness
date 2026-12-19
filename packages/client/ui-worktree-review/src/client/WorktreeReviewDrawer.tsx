@@ -1,6 +1,6 @@
 /** Worktree Diff review and merge drawer: lane summary, files, unified diff, human/model review, checkpoints, and merge. */
 import { useCallback, useEffect, useState } from 'react'
-import type { ChangeEvent, ReactNode, SubmitEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import type {
   HarnessId, LaneDiffSummary, LineComment, MergeLaneResult, MergeStrategy, ReadDiffOptions,
 } from '@deepseek-ai/dsh-api-remotes/client'
@@ -84,9 +84,15 @@ export interface WorktreeReviewInjected {
   readonly restoreCheckpoint: (turn: number) => Promise<void>
 }
 
-/** Props assembled by the Session panel renderer. */
+/** Optional Session panel owner fields, supplied by the panel section and omitted by the tab body. */
+type WorktreeReviewSectionOwner = Pick<
+  PropsRuntime<'conversation.session.panel.section'>, 'presentation' | 'dismissOverlay'
+>
+
+/** Props shared by the Session panel section and the right-Sidebar tab body. */
 export type WorktreeReviewDrawerProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  Omit<PropsRuntime<'conversation.session.panel.section'>, 'presentation' | 'dismissOverlay'>
+  & Partial<WorktreeReviewSectionOwner>
   & PropsLocale<typeof NS>
   & InjectFace<WorktreeReviewInjected>
 
@@ -95,6 +101,28 @@ function parseTurn(value: string): number | null {
   if (trimmed === '') return null
   const parsed = Number.parseInt(trimmed, 10)
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null
+}
+
+const BUSY_INDICATOR_DELAY_MS = 200
+
+/**
+ * Show a visible busy indicator only after the action has run for 200 ms, so
+ * fast local actions do not flash a label swap; the caller still disables the
+ * control synchronously.
+ * @param active - whether the action is in flight.
+ * @returns whether the delayed visible busy state is due.
+ */
+function useDelayedBusy(active: boolean): boolean {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (!active) {
+      setShown(false)
+      return
+    }
+    const timer = window.setTimeout(() => { setShown(true) }, BUSY_INDICATOR_DELAY_MS)
+    return () => { window.clearTimeout(timer) }
+  }, [active])
+  return active && shown
 }
 
 function asReviewerHarness(value: string): HarnessId {
@@ -179,9 +207,6 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
   const laneId = lane?.laneId ?? state.laneId
   const [reviewSummary, setReviewSummary] = useState('')
   const [comments, setComments] = useState<readonly LineComment[]>([])
-  const [commentAnchor, setCommentAnchor] = useState<{ readonly file: string; readonly line: number } | null>(null)
-  const [commentEndLine, setCommentEndLine] = useState('')
-  const [commentBody, setCommentBody] = useState('')
   const [reviewerHarness, setReviewerHarness] = useState<HarnessId>(DEFAULT_REVIEWER_HARNESS)
   const [reviewerFocus, setReviewerFocus] = useState('')
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>('squash')
@@ -215,40 +240,9 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
     if (turn === null) return
     void restoreCheckpoint(turn)
   }, [restoreCheckpoint, restoreTurnDraft])
-  const handleLineSelected = useCallback((file: string, line: number): void => {
-    setCommentAnchor({ file, line })
-    setCommentEndLine(String(line))
-    setCommentBody('')
+  const handleAddComment = useCallback((comment: LineComment): void => {
+    setComments(current => [...current, comment])
   }, [])
-  const handleEndLineChange = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
-    setCommentEndLine(event.target.value)
-  }, [])
-  const handleCommentBodyChange = useCallback((event: ChangeEvent<HTMLTextAreaElement>): void => {
-    setCommentBody(event.target.value)
-  }, [])
-  const handleCancelComment = useCallback((): void => {
-    setCommentAnchor(null)
-    setCommentEndLine('')
-    setCommentBody('')
-  }, [])
-  const handleSaveComment = useCallback((event: SubmitEvent<HTMLFormElement>): void => {
-    event.preventDefault()
-    if (commentAnchor === null) return
-    const body = commentBody.trim()
-    if (body === '') return
-    const parsedEnd = Number.parseInt(commentEndLine.trim(), 10)
-    const endLine = Number.isSafeInteger(parsedEnd) && parsedEnd >= commentAnchor.line ? parsedEnd : commentAnchor.line
-    setComments(current => [
-      ...current,
-      {
-        file: commentAnchor.file,
-        startLine: commentAnchor.line,
-        ...(endLine === commentAnchor.line ? {} : { endLine }),
-        body,
-      },
-    ])
-    handleCancelComment()
-  }, [commentAnchor, commentBody, commentEndLine, handleCancelComment])
   const handleRemoveComment = useCallback((index: number): void => {
     setComments(current => current.filter((_comment, at) => at !== index))
   }, [])
@@ -300,6 +294,16 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
     void dispatchConflictResolution()
   }, [dispatchConflictResolution])
 
+  const submitting = state.busy.includes('submitReview')
+  const modelReviewBusy = state.busy.includes('requestModelReview')
+  const merging = state.busy.includes('mergeLane')
+  const resolving = state.busy.includes('dispatchConflictResolution')
+  const restoring = state.busy.includes('restoreCheckpoint')
+  const showSubmitting = useDelayedBusy(submitting)
+  const showModelReviewBusy = useDelayedBusy(modelReviewBusy)
+  const showMerging = useDelayedBusy(merging)
+  const showResolving = useDelayedBusy(resolving)
+
   if (laneId === null) return null
 
   const summary = state.summary
@@ -313,12 +317,6 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
     ? null
     : t(MERGEABILITY_KEYS[summary.mergeability], { count: summary.conflictFiles.length })
   const badgeClass = mergeability === null ? undefined : css[MERGEABILITY_BADGE_CLASS[mergeability]]
-  const submitting = state.busy.includes('submitReview')
-  const modelReviewBusy = state.busy.includes('requestModelReview')
-  const merging = state.busy.includes('mergeLane')
-  const resolving = state.busy.includes('dispatchConflictResolution')
-  const restoring = state.busy.includes('restoreCheckpoint')
-
   return <section className={css.drawer} data-worktree-review="" data-lane-id={laneId}>
     <header className={css.header}>
       <div className={css.heading}>
@@ -364,7 +362,7 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
             onChange={handleRestoreTurnChange} />
         </label>
         <Button variant="outline" size="sm" disabled={restoring || parseTurn(restoreTurnDraft) === null}
-          onClick={handleRestoreCheckpoint}>{t('checkpoint.restore')}</Button>
+          aria-busy={restoring || undefined} onClick={handleRestoreCheckpoint}>{t('checkpoint.restore')}</Button>
       </div>
       {state.restoredTurn === null ? null
         : <p className={css.notice} role="status">{t('checkpoint.restored', { turn: state.restoredTurn })}</p>}
@@ -385,29 +383,11 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
             ? <p className={css.error} role="alert">{t('diff.error', { message: state.diffError })}</p>
             : null}
           {state.diffStatus === 'ready' && state.diff !== ''
-            ? <DiffViewer diff={state.diff} comments={comments} onSelectLine={handleLineSelected} t={t} />
+            ? <DiffViewer diff={state.diff} comments={comments} onAddComment={handleAddComment} t={t} />
             : null}
           {state.diffStatus === 'ready' && state.diff === ''
             ? <p className={css.status} role="status">{t('diff.empty')}</p>
             : null}
-          {commentAnchor === null ? null : <form className={css.commentForm} onSubmit={handleSaveComment} data-comment-form="">
-            <span className={css.commentAnchor}>
-              {t('review.commentingOn', { file: commentAnchor.file, line: commentAnchor.line })}
-            </span>
-            <label className={css.field}>
-              <span className={css.fieldLabel}>{t('review.endLine')}</span>
-              <input className={css.input} type="number" min={commentAnchor.line} value={commentEndLine}
-                onChange={handleEndLineChange} />
-            </label>
-            <textarea className={css.textarea} aria-label={t('review.commentBody')}
-              placeholder={t('review.commentBodyPlaceholder')} value={commentBody} onChange={handleCommentBodyChange} />
-            <div className={css.actionRow}>
-              <Button type="submit" variant="primary" size="sm" disabled={commentBody.trim() === ''}>
-                {t('review.saveComment')}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={handleCancelComment}>{t('cancel')}</Button>
-            </div>
-          </form>}
         </div>
       </div>
       <section className={css.panel}>
@@ -428,10 +408,12 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
             </ul>}
         </div>
         <div className={css.actionRow}>
-          <Button variant="outline" size="sm" disabled={submitting} onClick={handleSubmitApprove}>
-            {submitting ? t('review.submitting') : t('review.approve')}
+          <Button variant="outline" size="sm" disabled={submitting} aria-busy={submitting || undefined}
+            onClick={handleSubmitApprove}>
+            {showSubmitting ? t('review.submitting') : t('review.approve')}
           </Button>
-          <Button variant="primary" size="sm" disabled={submitting} onClick={handleSubmitRequestChanges}>
+          <Button variant="primary" size="sm" disabled={submitting} aria-busy={submitting || undefined}
+            onClick={handleSubmitRequestChanges}>
             {t('review.requestChanges', { count: comments.length })}
           </Button>
         </div>
@@ -454,8 +436,9 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
           </label>
         </div>
         <div className={css.actionRow}>
-          <Button variant="outline" size="sm" disabled={modelReviewBusy} onClick={handleRequestModelReview}>
-            {modelReviewBusy ? t('model.requesting') : t('model.action')}
+          <Button variant="outline" size="sm" disabled={modelReviewBusy} aria-busy={modelReviewBusy || undefined}
+            onClick={handleRequestModelReview}>
+            {showModelReviewBusy ? t('model.requesting') : t('model.action')}
           </Button>
         </div>
         {state.reviewerSessionId === null ? null
@@ -482,13 +465,15 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
         </label>
         {summary.mergeability === 'conflicts' ? <div className={css.conflict} data-conflict="">
           <p className={css.conflictFiles}>{t('merge.conflictFiles', { files: summary.conflictFiles.join(', ') })}</p>
-          <Button variant="primary" size="sm" disabled={resolving} onClick={handleResolveConflicts}>
-            {resolving ? t('merge.resolving') : t('merge.resolveConflicts')}
+          <Button variant="primary" size="sm" disabled={resolving} aria-busy={resolving || undefined}
+            onClick={handleResolveConflicts}>
+            {showResolving ? t('merge.resolving') : t('merge.resolveConflicts')}
           </Button>
         </div> : null}
         <div className={css.actionRow}>
-          <Button variant="primary" size="sm" disabled={merging || summary.mergeability === 'conflicts'} onClick={handleMerge}>
-            {merging ? t('merge.merging') : t('merge.action')}
+          <Button variant="primary" size="sm" disabled={merging || summary.mergeability === 'conflicts'}
+            aria-busy={merging || undefined} onClick={handleMerge}>
+            {showMerging ? t('merge.merging') : t('merge.action')}
           </Button>
         </div>
         {state.conflictMessageId === null ? null

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { de, en, es, fr, ja, NS, pt, ru, zh, type ArenaKey } from '../src/client/locales.ts'
 
 const KEYS: readonly ArenaKey[] = [
-  'title', 'refresh', 'loading', 'loadFailed', 'actionFailed', 'empty',
+  'title', 'tab.title', 'guide.title', 'guide.description',
+  'refresh', 'loading', 'loadFailed', 'actionFailed', 'empty',
   'launcher.title', 'prompt', 'promptPlaceholder', 'verifyCommand', 'verifyCommandPlaceholder',
   'contestants', 'contestantsHint',
   'harness.antigravity', 'harness.codex', 'harness.claude', 'harness.dsh',

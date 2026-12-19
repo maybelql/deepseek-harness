@@ -6,6 +6,7 @@
 
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { HarnessPermissionMode } from '@deepseek-ai/dsh-harness-registry'
+import type { CollabMcpInjection } from './mcp-injection.ts'
 
 /** One native permission option an external harness offers; `optionId` is echoed back verbatim. */
 export interface HarnessApprovalOption {
@@ -174,6 +175,8 @@ export interface HarnessOpenSessionOptions {
   readonly binaryPath?: string
   /** Additional environment entries for the child process. */
   readonly env?: Readonly<Record<string, string>>
+  /** Collaboration MCP injection prepared by the driver for this session, when available. */
+  readonly mcpInjection?: CollabMcpInjection
   /** Session lifetime cancellation signal. */
   readonly signal: AbortSignal
   /** Existing native session to resume instead of starting a new one. */

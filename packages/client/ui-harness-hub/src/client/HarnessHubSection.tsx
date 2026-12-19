@@ -26,6 +26,10 @@ export interface HarnessHubInjected {
   saveBinaryPath: (id: string, value: string | null) => Promise<void>
   /** Persist or clear one harness's default permission mode. */
   savePermissionMode: (id: string, mode: HarnessPermissionMode | null) => Promise<void>
+  /** Provision one harness executable, streaming stage progress. */
+  provision: (id: string) => Promise<void>
+  /** Run one harness's interactive sign-in flow, streaming URLs and device codes. */
+  login: (id: string) => Promise<void>
 }
 
 /** Props assembled by the settings renderer. */
@@ -38,7 +42,7 @@ export type HarnessHubSectionProps = PropsRuntime<'settings.section'> & PropsLoc
  * @returns the section element.
  */
 export function HarnessHubSection({
-  useHarnessHub, load, refreshAll, refresh, check, saveBinaryPath, savePermissionMode, t,
+  useHarnessHub, load, refreshAll, refresh, check, saveBinaryPath, savePermissionMode, provision, login, t,
 }: HarnessHubSectionProps) {
   const state = useHarnessHub(value => value)
   useEffect(() => { void load() }, [load])
@@ -56,8 +60,10 @@ export function HarnessHubSection({
     <ul className={css.cards}>
       {state.harnesses.map(descriptor => <HarnessCard key={descriptor.id} descriptor={descriptor}
         busy={state.busy.some(member => member === descriptor.id)} check={state.checks[descriptor.id]}
+        provisioning={state.provisioning[descriptor.id]} loginState={state.logins[descriptor.id]}
         actionError={state.actionErrors[descriptor.id]} t={t} refresh={refresh} runCheck={check}
-        saveBinaryPath={saveBinaryPath} savePermissionMode={savePermissionMode} />)}
+        saveBinaryPath={saveBinaryPath} savePermissionMode={savePermissionMode}
+        provision={provision} login={login} />)}
     </ul>
   </section>
 }

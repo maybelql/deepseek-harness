@@ -20,6 +20,7 @@ import {
   buildPortableHandoff, collectHandoffEntries, readWorkspaceFacts, type PortableHandoff,
 } from './handoff.ts'
 import { HarnessInteractionRelay } from './interaction-relay.ts'
+import { prepareCollabMcpInjection, type CollabMcpInjection } from './mcp-injection.ts'
 import { signalAborted } from './adapters/shared.ts'
 import type {
   HarnessAdapterConfig, HarnessRuntimeAdapter, HarnessRuntimeSession, HarnessTurnResult,
@@ -128,6 +129,8 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
 
   /** Live runtime sessions grouped by Session identity for teardown. */
   private readonly live = new Map<SessionId, Set<LiveRuntime>>()
+  /** Collaboration MCP cleanup callbacks owned by each live Session. */
+  private readonly injectionCleanups = new Map<SessionId, Set<() => Promise<void>>>()
   /** Turns currently executing, for live steering lookups. */
   private readonly activeTurns = new Map<SessionId, ActiveTurn>()
 
@@ -202,6 +205,9 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
     const prompt = handoff?.prompt ?? currentPrompt
 
     const binaryPath = config?.binaryPath ?? await this.resolveBinary(harnessId, ctx.signal)
+    const mcpInjection = await this.prepareMcpInjection(harnessId, ctx.session.id)
+    const injectionCleanup = mcpInjection?.cleanup
+    if (injectionCleanup !== undefined) this.trackInjectionCleanup(ctx.session.id, injectionCleanup)
     const bridge = new HarnessEventBridge({
       session: ctx.session,
       turn: ctx.turn,
@@ -221,10 +227,12 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
         ...(ctx.selection.reasoningEffort === undefined ? {} : { reasoningEffort: ctx.selection.reasoningEffort }),
         ...(binaryPath === undefined || binaryPath === '' ? {} : { binaryPath }),
         ...(config?.env === undefined ? {} : { env: config.env }),
+        ...(mcpInjection === undefined ? {} : { mcpInjection }),
         signal: ctx.signal,
         ...(resumeNativeSessionId === undefined ? {} : { resume: { nativeSessionId: resumeNativeSessionId } }),
       })
     } catch (error) {
+      await this.releaseInjectionCleanup(ctx.session.id, injectionCleanup)
       if (signalAborted(ctx.signal)) return { stopReason: 'aborted' }
       return { stopReason: 'error', error }
     }
@@ -275,6 +283,7 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
       } catch (disposeError: unknown) {
         this.options.ctx.logger.warn(`harness-driver: disposing ${harnessId} runtime failed: ${String(disposeError)}`)
       }
+      await this.releaseInjectionCleanup(ctx.session.id, injectionCleanup)
     }
     if (outcome.stopReason === 'completed' || outcome.stopReason === 'aborted') {
       this.scheduleSessionBound(ctx, harnessId, runtime.nativeSessionId, cwd, permissionMode)
@@ -313,9 +322,18 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
   async disposeSession(sessionId: SessionId): Promise<void> {
     this.activeTurns.delete(sessionId)
     const records = this.live.get(sessionId)
-    if (records === undefined) return
     this.live.delete(sessionId)
-    const results = await Promise.allSettled([...records].map(record => record.runtime.dispose()))
+    const cleanups = this.injectionCleanups.get(sessionId)
+    this.injectionCleanups.delete(sessionId)
+    const tasks: (() => Promise<void>)[] = []
+    if (records !== undefined) {
+      for (const record of records) tasks.push(() => record.runtime.dispose())
+    }
+    if (cleanups !== undefined) {
+      for (const cleanup of cleanups) tasks.push(cleanup)
+    }
+    if (tasks.length === 0) return
+    const results = await Promise.allSettled(tasks.map(task => task()))
     const failures: unknown[] = []
     for (const result of results) {
       if (result.status === 'rejected') failures.push(result.reason)
@@ -329,8 +347,8 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
    * @returns completion after all runtime processes are released.
    */
   async disposeAll(): Promise<void> {
-    const ids = [...this.live.keys()]
-    const results = await Promise.allSettled(ids.map(id => this.disposeSession(id)))
+    const ids = new Set([...this.live.keys(), ...this.injectionCleanups.keys()])
+    const results = await Promise.allSettled([...ids].map(id => this.disposeSession(id)))
     const failures: unknown[] = []
     for (const result of results) {
       if (result.status === 'rejected') failures.push(result.reason)
@@ -370,6 +388,49 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
       coveredFromSeq: input.coveredFromSeq,
       coveredThroughSeq: input.coveredThroughSeq,
     })
+  }
+
+  /** Prepare optional collaboration MCP injection, containing capability failures. */
+  private async prepareMcpInjection(
+    harnessId: string,
+    sessionId: SessionId,
+  ): Promise<CollabMcpInjection | undefined> {
+    try {
+      return await prepareCollabMcpInjection(this.options.ctx, harnessId, String(sessionId))
+    } catch (error: unknown) {
+      this.options.ctx.logger.warn(
+        `harness-driver: preparing ${harnessId} MCP injection failed: ${String(error)}`,
+      )
+      return undefined
+    }
+  }
+
+  /** Register one collaboration MCP cleanup callback for Session-level teardown. */
+  private trackInjectionCleanup(sessionId: SessionId, cleanup: () => Promise<void>): void {
+    const existing = this.injectionCleanups.get(sessionId)
+    if (existing === undefined) {
+      this.injectionCleanups.set(sessionId, new Set([cleanup]))
+      return
+    }
+    existing.add(cleanup)
+  }
+
+  /** Run and forget one turn-owned collaboration MCP cleanup callback. */
+  private async releaseInjectionCleanup(
+    sessionId: SessionId,
+    cleanup: (() => Promise<void>) | undefined,
+  ): Promise<void> {
+    if (cleanup === undefined) return
+    const existing = this.injectionCleanups.get(sessionId)
+    if (existing !== undefined) {
+      existing.delete(cleanup)
+      if (existing.size === 0) this.injectionCleanups.delete(sessionId)
+    }
+    try {
+      await cleanup()
+    } catch (error: unknown) {
+      this.options.ctx.logger.warn(`harness-driver: MCP injection cleanup failed: ${String(error)}`)
+    }
   }
 
   /** Resolve the harness executable via the service's configured resolver, if any. */

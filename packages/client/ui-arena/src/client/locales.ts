@@ -8,6 +8,9 @@ export const NS = 'arena'
 /** Simplified Chinese dictionary and key source. */
 export const zh = {
   title: '多 Harness 竞技场',
+  'tab.title': '多 Harness 竞技场',
+  'guide.title': '多 Harness 竞技场',
+  'guide.description': '用同一 Prompt 让多个 Harness 竞技并采纳胜出方案',
   refresh: '刷新',
   loading: '正在读取 Arena…',
   loadFailed: '加载 Arena 失败：{message}',
@@ -65,6 +68,9 @@ export type ArenaKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en: Record<ArenaKey, string> = {
   title: 'Arena',
+  'tab.title': 'Harness Arena',
+  'guide.title': 'Harness Arena',
+  'guide.description': 'Race harnesses on one prompt and adopt the winning worktree',
   refresh: 'Refresh',
   loading: 'Reading arenas…',
   loadFailed: 'Failed to load arenas: {message}',
@@ -119,6 +125,9 @@ export const en: Record<ArenaKey, string> = {
 /** Japanese dictionary, checked against the English keys. */
 export const ja: Record<ArenaKey, string> = {
   title: 'マルチ Harness アリーナ',
+  'tab.title': 'マルチ Harness アリーナ',
+  'guide.title': 'マルチ Harness アリーナ',
+  'guide.description': '同じプロンプトで複数の Harness を競わせ、勝者の案を採用',
   refresh: '更新',
   loading: 'アリーナを読み込んでいます…',
   loadFailed: 'アリーナの読み込みに失敗しました: {message}',
@@ -173,6 +182,9 @@ export const ja: Record<ArenaKey, string> = {
 /** Spanish dictionary, checked against the English keys. */
 export const es: Record<ArenaKey, string> = {
   title: 'Arena multipropósito',
+  'tab.title': 'Arena de harnesses',
+  'guide.title': 'Arena de harnesses',
+  'guide.description': 'Enfrente varios harnesses con el mismo prompt y adopte la solución ganadora',
   refresh: 'Actualizar',
   loading: 'Leyendo arenas…',
   loadFailed: 'No se pudieron cargar las arenas: {message}',
@@ -227,6 +239,9 @@ export const es: Record<ArenaKey, string> = {
 /** French dictionary, checked against the English keys. */
 export const fr: Record<ArenaKey, string> = {
   title: 'Arène multi-harness',
+  'tab.title': 'Arène de harnesses',
+  'guide.title': 'Arène de harnesses',
+  'guide.description': 'Faites concourir plusieurs harnesses sur un même prompt et adoptez la solution gagnante',
   refresh: 'Actualiser',
   loading: 'Lecture des arènes…',
   loadFailed: 'Échec du chargement des arènes : {message}',
@@ -281,6 +296,9 @@ export const fr: Record<ArenaKey, string> = {
 /** German dictionary, checked against the English keys. */
 export const de: Record<ArenaKey, string> = {
   title: 'Multi-Harness-Arena',
+  'tab.title': 'Harness-Arena',
+  'guide.title': 'Harness-Arena',
+  'guide.description': 'Lassen Sie mehrere Harnesses mit demselben Prompt antreten und übernehmen Sie den Gewinner',
   refresh: 'Aktualisieren',
   loading: 'Arenen werden gelesen…',
   loadFailed: 'Arenen konnten nicht geladen werden: {message}',
@@ -335,6 +353,9 @@ export const de: Record<ArenaKey, string> = {
 /** Russian dictionary, checked against the English keys. */
 export const ru: Record<ArenaKey, string> = {
   title: 'Мульти-Harness арена',
+  'tab.title': 'Арена harness',
+  'guide.title': 'Арена harness',
+  'guide.description': 'Запустите несколько harness с одним запросом и примите лучшее решение',
   refresh: 'Обновить',
   loading: 'Чтение арен…',
   loadFailed: 'Не удалось загрузить арены: {message}',
@@ -389,6 +410,9 @@ export const ru: Record<ArenaKey, string> = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt: Record<ArenaKey, string> = {
   title: 'Arena multi-harness',
+  'tab.title': 'Arena de harnesses',
+  'guide.title': 'Arena de harnesses',
+  'guide.description': 'Coloque vários harnesses no mesmo prompt e adote a solução vencedora',
   refresh: 'Atualizar',
   loading: 'Lendo arenas…',
   loadFailed: 'Falha ao carregar arenas: {message}',

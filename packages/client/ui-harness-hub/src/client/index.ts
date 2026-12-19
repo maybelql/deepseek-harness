@@ -62,6 +62,8 @@ export function apply(ctx: ClientContext): void {
       check: id => controller.check(id),
       saveBinaryPath: (id, value) => controller.saveBinaryPath(id, value),
       savePermissionMode: (id, mode) => controller.savePermissionMode(id, mode),
+      provision: id => controller.provision(id),
+      login: id => controller.login(id),
     }),
   }, HarnessHubSection)))
 }

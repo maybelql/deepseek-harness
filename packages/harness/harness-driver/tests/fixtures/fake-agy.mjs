@@ -11,7 +11,16 @@ const log = (entry) => {
 }
 
 if (args[0] !== 'acp') process.exit(2)
-log({ kind: 'spawn', argv: args, autoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null })
+log({
+  kind: 'spawn',
+  argv: args,
+  autoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null,
+  geminiApiKey: process.env.GEMINI_API_KEY ?? null,
+  googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT ?? null,
+  crashpadPipe: process.env.ELECTRON_CRASHPAD_PIPE_NAME
+    ?? process.env.CHROME_CRASHPAD_PIPE_NAME
+    ?? null,
+})
 
 const readline = createInterface({ input: process.stdin })
 const pendingServerRequests = new Map()

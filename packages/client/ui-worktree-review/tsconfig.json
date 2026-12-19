@@ -42,6 +42,9 @@
       "path": "../ui-session-panel"
     },
     {
+      "path": "../ui-sidebar-right"
+    },
+    {
       "path": "../ui-slots"
     }
   ]

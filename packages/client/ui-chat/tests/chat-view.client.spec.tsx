@@ -2792,6 +2792,15 @@ describe('ChatView', () => {
     expect(view.queryByRole('alert')).toBeNull()
     expect(view.queryByRole('dialog')).toBeNull()
     expect(view.queryByRole('button', { name: '去充值' })).toBeNull()
+    const banners = view.container.querySelectorAll<HTMLElement>('[data-quota-banner]')
+    expect(banners).toHaveLength(2)
+    expect(banners[0]?.dataset.quotaCode).toBe('QUOTA')
+    expect(banners[0]?.textContent).toContain('配额已用尽')
+    expect(banners[0]?.textContent).toContain('Codex')
+    expect(banners[0]?.textContent).toContain('Claude Code')
+    expect(banners[0]?.textContent).toContain('DSH')
+    expect(banners[0]?.textContent).toContain('plugin exploded')
+    expect(banners[1]?.dataset.quotaCode).toBe('ACCOUNT_QUOTA')
   })
 
   it('renders the max-tokens notice with localized guidance, distinct from turn errors', () => {

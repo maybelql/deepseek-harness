@@ -26,6 +26,12 @@ function harnessesFace() {
     refresh: (harnessId: string) => Promise.resolve({ ok: true as const, value: { id: harnessId, order: 99 } }),
     updateConfig: (harnessId: string, patch: unknown) => Promise.resolve({ ok: true as const, value: { id: harnessId, patch } }),
     checkConnectivity: () => Promise.resolve({ ok: true as const, value: { ok: true, detail: 'handshake', durationMs: 1 } }),
+    provision: (harnessId: string) => (async function* () {
+      yield { harnessId, stage: 'done', message: 'installed' }
+    })(),
+    login: (harnessId: string) => (async function* () {
+      yield { kind: 'done', text: harnessId }
+    })(),
   }
 }
 
@@ -72,7 +78,7 @@ describe('ui-harness-hub apply', () => {
     // The inject face carries the store hook and the six actions.
     const face = (row.inject as () => Record<string, unknown>)()
     expect(Object.keys(face).sort()).toEqual([
-      'check', 'hooks', 'load', 'refresh', 'refreshAll', 'saveBinaryPath', 'savePermissionMode',
+      'check', 'hooks', 'load', 'login', 'provision', 'refresh', 'refreshAll', 'saveBinaryPath', 'savePermissionMode',
     ])
     expect(face.hooks).toHaveProperty('harnessHub')
   })
@@ -98,6 +104,10 @@ describe('ui-harness-hub apply', () => {
     expect(face.hooks.harnessHub.getSnapshot().harnesses[0]).toMatchObject({ id: 'dsh', order: 99 })
     await face.saveBinaryPath('dsh', '/custom/dsh')
     await face.savePermissionMode('dsh', 'plan')
+    await face.provision('dsh')
+    expect(face.hooks.harnessHub.getSnapshot().provisioning.dsh).toMatchObject({ stage: 'done', message: 'installed' })
+    await face.login('dsh')
+    expect(face.hooks.harnessHub.getSnapshot().logins.dsh).toMatchObject({ done: true })
     expect(face.hooks.harnessHub.getSnapshot().busy).toEqual([])
   })
 

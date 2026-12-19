@@ -27,14 +27,18 @@ import {
   unshareDependency as unshareWorktreeDependency,
   removeDependencyLink,
 } from './junction.ts'
+import { inspectWorktreeStorage, reclaimWorktreeStorage } from './maintenance.ts'
 import { worktreeLaneProjectionDefinition } from './projection.ts'
 import type { WorktreeLaneProjectionState } from './projection.ts'
 import type {
   CheckpointRecord,
   CreateLaneOptions,
   DependencyShareResult,
+  ReclaimStorageOptions,
+  ReclaimStorageResult,
   RemoveLaneOptions,
   WorktreeLane,
+  WorktreeStorageReport,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -63,6 +67,11 @@ export {
   type CollabConfig,
 } from './junction.ts'
 export { worktreeLaneProjection, worktreeLaneProjectionDefinition, type WorktreeLaneProjectionState } from './projection.ts'
+export {
+  inspectWorktreeStorage,
+  reclaimWorktreeStorage,
+  type InspectWorktreeStorageOptions,
+} from './maintenance.ts'
 
 const executeFile = promisify(execFile)
 const executeShell = promisify(exec)
@@ -372,6 +381,38 @@ export class WorktreeLaneService extends Service {
       if (index >= 0) stored.lane.sharedDeps.splice(index, 1)
     }
     return result
+  }
+
+  /**
+   * Inspect worktree storage for a repository. Lanes tracked by this service
+   * are reported as active.
+   * @param repoRoot - repository root or checkout whose worktree pool is inspected.
+   * @returns the worktree storage report.
+   */
+  async inspectStorage(repoRoot: string): Promise<WorktreeStorageReport> {
+    return await inspectWorktreeStorage(repoRoot, { activeLanePaths: this.activeLanePaths() })
+  }
+
+  /**
+   * Reclaim orphaned worktree storage. Defaults to a dry run and protects lanes
+   * tracked by this service in addition to caller-supplied active paths.
+   * @param repoRoot - repository root whose worktree storage is reclaimed.
+   * @param options - dry-run, age threshold, and additional active path protection.
+   * @returns removal and skip details.
+   */
+  async reclaimStorage(
+    repoRoot: string,
+    options: ReclaimStorageOptions = {},
+  ): Promise<ReclaimStorageResult> {
+    const activeLanePaths = new Set<string>(options.activeLanePaths ?? [])
+    for (const path of this.activeLanePaths()) activeLanePaths.add(path)
+    return await reclaimWorktreeStorage(repoRoot, { ...options, activeLanePaths })
+  }
+
+  private activeLanePaths(): Set<string> {
+    const paths = new Set<string>()
+    for (const stored of this.lanes.values()) paths.add(stored.lane.worktreePath)
+    return paths
   }
 
   private requireLane(laneId: string): StoredLane {

@@ -163,15 +163,28 @@ function TurnErrorItem({ node, t }: {
   node: TurnErrorNode
   t: ChatViewSlotProps['t']
 }) {
+  const quota = node.code === 'QUOTA' || node.code === 'ACCOUNT_QUOTA'
+  const detail = node.message.trim()
   return (
-    <div className={css.turnErrorRow} role="status">
-      <StateDot state="error" className={css.turnErrorDot} />
-      <div className={css.turnErrorCopy}>
-        <span className={css.turnErrorTitle}>{node.code === 'ACCOUNT_SIGNED_OUT' || node.code === 'INTERRUPTED' ? t('message.taskStopped') : t('message.turnError')}</span>
-        <span className={css.turnErrorMessage}>{failureMessage(node.message, node.code, t)}</span>
+    <>
+      <div className={css.turnErrorRow} role="status">
+        <StateDot state="error" className={css.turnErrorDot} />
+        <div className={css.turnErrorCopy}>
+          <span className={css.turnErrorTitle}>{node.code === 'ACCOUNT_SIGNED_OUT' || node.code === 'INTERRUPTED' ? t('message.taskStopped') : t('message.turnError')}</span>
+          <span className={css.turnErrorMessage}>{failureMessage(node.message, node.code, t)}</span>
+        </div>
+        {node.code !== undefined && node.code !== 'INTERRUPTED' && <code className={css.turnErrorCode}>{node.code}</code>}
       </div>
-      {node.code !== undefined && node.code !== 'INTERRUPTED' && <code className={css.turnErrorCode}>{node.code}</code>}
-    </div>
+      {quota && (
+        <div className={css.quotaBanner} role="note" data-quota-banner="" data-quota-code={node.code}>
+          <span className={css.quotaBannerTitle}>{t('message.quota.bannerTitle')}</span>
+          <span className={css.quotaBannerBody}>{t('message.quota.bannerHint')}</span>
+          {detail !== '' && (
+            <span className={css.quotaBannerDetail}>{t('message.quota.bannerDetail', { message: detail })}</span>
+          )}
+        </div>
+      )}
+    </>
   )
 }
 

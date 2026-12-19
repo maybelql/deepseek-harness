@@ -268,3 +268,13 @@
   color: var(--dsw-alias-state-error-primary);
   line-height: 18px;
 }
+
+.loginPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+}

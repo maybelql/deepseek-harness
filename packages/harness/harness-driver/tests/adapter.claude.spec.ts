@@ -1,6 +1,10 @@
 /** Claude Code adapter: stream-json flags, resume, @default suppression, tools, control requests, and interrupt. */
+import { existsSync } from 'node:fs'
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { createClaudeAdapter } from '../src/adapters/claude.ts'
+import type { CollabMcpInjection } from '../src/mcp-injection.ts'
 import type { ExternalHarnessEvent, HarnessOpenSessionOptions } from '../src/types.ts'
 import { adapterDependencies, mountAdapterFixture, readLog, waitForLog } from './harness.ts'
 
@@ -148,4 +152,37 @@ it('sends an interrupt control_request when the turn is aborted', async () => {
   expect(result.outcome).toBe('aborted')
   await waitForLog(fixture.logPath, row => row['kind'] === 'interrupt')
   await session.dispose()
+})
+
+it('passes --mcp-config to Claude and removes the injected config file on dispose', async () => {
+  const fixture = await mountAdapterFixture('claude', 'fake-claude.mjs')
+  const adapter = createClaudeAdapter(adapterDependencies(fixture))
+  const configPath = join(fixture.root, 'mcp-config.json')
+  await writeFile(configPath, JSON.stringify({
+    mcpServers: {
+      dsh_collab: {
+        type: 'http',
+        url: 'http://127.0.0.1:45123/mcp',
+        headers: { Authorization: 'Bearer secret-token' },
+      },
+    },
+  }), { encoding: 'utf8', mode: 0o600 })
+  let cleaned = 0
+  const injection: CollabMcpInjection = {
+    kind: 'claude-config-file',
+    configPath,
+    async cleanup() {
+      cleaned += 1
+      await rm(configPath, { force: true })
+    },
+  }
+  const session = await adapter.openSession(openOptions({ mcpInjection: injection }))
+  await session.dispose()
+  const log = readLog(fixture.logPath)
+  const argv = log.find(row => row['kind'] === 'spawn')?.['argv'] as string[] | undefined
+  const configFlagIndex = argv?.indexOf('--mcp-config') ?? -1
+  expect(configFlagIndex).toBeGreaterThan(-1)
+  expect(argv?.[configFlagIndex + 1]).toBe(configPath)
+  expect(cleaned).toBe(1)
+  expect(existsSync(configPath)).toBe(false)
 })

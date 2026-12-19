@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { de, en, es, fr, ja, NS, pt, ru, zh, type WorktreeReviewKey } from '../src/client/locales.ts'
 
 const KEYS: readonly WorktreeReviewKey[] = [
-  'title', 'refresh', 'loading', 'loadFailed', 'actionFailed', 'baseBranch', 'fileCount', 'allFiles',
+  'title', 'tab.title', 'guide.title', 'guide.description',
+  'refresh', 'loading', 'loadFailed', 'actionFailed', 'baseBranch', 'fileCount', 'allFiles',
   'file.added', 'file.modified', 'file.deleted', 'file.renamed',
   'mergeability.clean', 'mergeability.conflicts', 'mergeability.noChanges',
   'diff.loading', 'diff.error', 'diff.empty', 'diff.binary', 'diff.comment', 'diff.commentLine', 'diff.commentRange',
+  'diff.selectLine', 'diff.lineNumber', 'diff.lineRange',
   'checkpoint.fromTurn', 'checkpoint.toTurn', 'checkpoint.apply', 'checkpoint.turn', 'checkpoint.restore',
   'checkpoint.restored',
   'review.title', 'review.summary', 'review.summaryPlaceholder', 'review.comments', 'review.noComments',

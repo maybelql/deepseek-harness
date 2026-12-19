@@ -46,6 +46,17 @@ export { createCodexAdapter } from './adapters/codex.ts'
 export {
   CANCEL_GRACE_MS, createTurnAbort, detectQuotaExhaustion, inputArguments, modelArgument,
 } from './adapters/shared.ts'
+export { scrubAntigravityAcpEnvironment } from './adapters/env-sanitizer.ts'
+export type {
+  AntigravityAcpAuthMethod, ScrubAntigravityAcpEnvironmentOptions,
+} from './adapters/env-sanitizer.ts'
+export {
+  getCollabBridgeScriptPath, prepareCollabMcpInjection, scopeMcpServerName,
+} from './mcp-injection.ts'
+export type {
+  AcpStdioMcpServer, CodexHttpMcpServer, CollabMcpBridgeLike, CollabMcpInjection,
+  CollabMcpInjectionContext, CollabMcpSessionTicket,
+} from './mcp-injection.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

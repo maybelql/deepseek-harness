@@ -67,9 +67,15 @@ export interface ArenaInjected {
   readonly focus: (sessionId: SessionId | null) => void
 }
 
-/** Props assembled by the Session panel renderer. */
+/** Optional Session panel owner fields, supplied by the panel section and omitted by the tab body. */
+type ArenaSectionOwner = Pick<
+  PropsRuntime<'conversation.session.panel.section'>, 'presentation' | 'dismissOverlay'
+>
+
+/** Props shared by the Session panel section and the right-Sidebar tab body. */
 export type ArenaViewProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  Omit<PropsRuntime<'conversation.session.panel.section'>, 'presentation' | 'dismissOverlay'>
+  & Partial<ArenaSectionOwner>
   & PropsLocale<typeof NS>
   & InjectFace<ArenaInjected>
 

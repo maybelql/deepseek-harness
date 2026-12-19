@@ -289,6 +289,34 @@
   font: var(--dsw-font-markdown-code-block-small);
 }
 
+.quotaBanner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 6px 18px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-state-warn-primary);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
+}
+
+.quotaBannerTitle {
+  font-weight: 600;
+}
+
+.quotaBannerBody,
+.quotaBannerDetail {
+  overflow-wrap: anywhere;
+}
+
+.quotaBannerDetail {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
 .maxTokensTitle {
   margin-right: 6px;
   color: var(--dsw-alias-state-warn-primary);

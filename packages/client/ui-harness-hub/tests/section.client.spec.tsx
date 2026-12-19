@@ -5,7 +5,7 @@
  * install, unauthenticated, unknown auth), busy disabling, self-check
  * outcomes, action errors, and every card action wiring.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import {
@@ -57,7 +57,7 @@ function card(id: string): HTMLElement {
 /** Render the section with hand-built store state and recording actions. */
 function view(partial: Partial<HarnessHubState> = {}) {
   const store = createSnapshotStore<HarnessHubState>({
-    status: 'ready', error: null, harnesses: [], busy: [], checks: {}, actionErrors: {}, ...partial,
+    status: 'ready', error: null, harnesses: [], busy: [], checks: {}, provisioning: {}, logins: {}, actionErrors: {}, ...partial,
   })
   const actions = {
     load: vi.fn(async () => {}),
@@ -66,6 +66,8 @@ function view(partial: Partial<HarnessHubState> = {}) {
     check: vi.fn(async (_id: string) => {}),
     saveBinaryPath: vi.fn(async (_id: string, _value: string | null) => {}),
     savePermissionMode: vi.fn(async (_id: string, _mode: string | null) => {}),
+    provision: vi.fn(async (_id: string) => {}),
+    login: vi.fn(async (_id: string) => {}),
   }
   const unusedHook = (): never => { throw new Error('This section does not read global slot sources') }
   const props: ComponentProps<typeof HarnessHubSection> = {
@@ -187,6 +189,9 @@ it('renders a mixed roster: ready signed-in, not-installed, error install, unsig
   expect(within(card('claude')).getByText(en.loginApiKey)).toBeTruthy()
   expect(within(card('zcode')).getByText(en.signedOut)).toBeTruthy()
   expect(within(card('zcode')).getByText(en.loginCliLogin)).toBeTruthy()
+  expect(within(card('codex')).getByRole('button', { name: en.installNow })).toBeTruthy()
+  expect(within(card('claude')).queryByRole('button', { name: en.signIn })).toBeNull()
+  expect(within(card('zcode')).getByRole('button', { name: en.signIn })).toBeTruthy()
 
   // Models: the default model leads regardless of roster order.
   expect(within(card('dsh')).getByText(`${en.models}: 2`)).toBeTruthy()
@@ -308,4 +313,38 @@ it('edits the binary path through the inline form, including clearing it', () =>
   // The stored override offers a one-click clear.
   fireEvent.click(within(card('dsh')).getByRole('button', { name: en.clearPath }))
   expect(actions.saveBinaryPath).toHaveBeenCalledWith('dsh', null)
+})
+
+it('wires one-click install and sign-in, showing streamed progress and login details', () => {
+  const actions = view({ harnesses: [NOT_INSTALLED, UNSIGNED_WITH_NOTES] })
+
+  fireEvent.click(within(card('codex')).getByRole('button', { name: en.installNow }))
+  expect(actions.provision).toHaveBeenCalledWith('codex')
+  fireEvent.click(within(card('zcode')).getByRole('button', { name: en.signIn }))
+  expect(actions.login).toHaveBeenCalledWith('zcode')
+
+  act(() => {
+    actions.store.set({
+      ...actions.store.getSnapshot(),
+      provisioning: {
+        codex: { harnessId: asId('codex'), stage: 'downloading', message: 'Fetching package', percent: 35 },
+      },
+      logins: {
+        zcode: { url: 'https://login.example.com/device', code: 'ABCD-1234', done: false },
+      },
+    })
+  })
+  expect(within(card('codex')).getByRole('status').textContent).toBe('downloading · Fetching package · 35%')
+  expect(within(card('codex')).getByRole('button', { name: en.installing })).toBeTruthy()
+  expect(within(card('zcode')).getByText('https://login.example.com/device')).toBeTruthy()
+  expect(within(card('zcode')).getByText('ABCD-1234')).toBeTruthy()
+  expect(within(card('zcode')).getByRole('button', { name: en.signingIn })).toBeTruthy()
+
+  act(() => {
+    actions.store.set({
+      ...actions.store.getSnapshot(),
+      logins: { zcode: { url: 'https://login.example.com/device', code: 'ABCD-1234', done: true } },
+    })
+  })
+  expect(within(card('zcode')).getByRole('status').textContent).toBe(en.loginDone)
 })

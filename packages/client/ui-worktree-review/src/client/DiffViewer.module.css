@@ -72,6 +72,27 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.lineNumberButton {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.lineNumberButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.lineNumberButton:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
 .sign {
   text-align: center;
   user-select: none;
@@ -156,4 +177,71 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--dsw-alias-label-primary);
+}
+
+.lineSelected {
+  background: var(--dsw-alias-button-ghost-active-fill);
+}
+
+.draftCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 10px 8px;
+  padding: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  font-family: var(--ds-font-family-code, var(--dsw-font-mono, ui-monospace, monospace));
+  font-size: 12px;
+  line-height: 18px;
+  white-space: normal;
+}
+
+.draftAnchor {
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.draftField {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.draftLabel {
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+.draftInput,
+.draftTextarea {
+  font: inherit;
+  font-size: 12px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-2);
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  padding: 4px 8px;
+}
+
+.draftInput {
+  width: 64px;
+}
+
+.draftTextarea {
+  min-height: 56px;
+  resize: vertical;
+}
+
+.draftInput:focus-visible,
+.draftTextarea:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.draftActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

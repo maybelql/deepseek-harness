@@ -18,8 +18,11 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the Session standard props and the Session panel slot merge.
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
+// Type-only: pulls the right-Sidebar tab registry and body seats.
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { ARENA_ID, arenaDefinition } from './definition.ts'
 import { ArenaView, type ArenaInjected } from './ArenaView.tsx'
 import { ArenaController } from './arena-store.ts'
 import { en, ja, es, fr, de, ru, pt, zh, NS } from './locales.ts'
@@ -35,9 +38,9 @@ export type { ArenaKey } from './locales.ts'
 export const inject = ['slots', 'locale', 'remote', 'remote.arena', 'remoteAccess']
 
 /**
- * Register the Arena Session panel section behind access to `arena/start`; the
- * section appears and leaves with that access grant, and hands each Session's
- * panel one controller's store and actions.
+ * Register the Arena Session panel section and right-Sidebar tab behind access
+ * to `arena/start`; both appear and leave with that access grant, and hand each
+ * Session's panel one controller's store and actions.
  * @param ctx - the browser plugin context.
  */
 export function apply(ctx: ClientContext): void {
@@ -53,6 +56,25 @@ export function apply(ctx: ClientContext): void {
     return controller
   }
   ctx.effect(() => () => { controllers.clear() }, 'ui-arena: controllers')
+  const injectArena = (sessionId: SessionId): ArenaInjected => {
+    const controller = controllerOf(sessionId)
+    return {
+      hooks: { arena: controller.store },
+      refresh: async () => { await controller.refresh(sessionId) },
+      getArena: async (arenaId) => { await controller.getArena(arenaId) },
+      start: async (draft) => {
+        await controller.start({
+          parentSessionId: sessionId,
+          prompt: draft.prompt,
+          contestants: draft.contestants,
+          ...(draft.verifyCommand === undefined ? {} : { verifyCommand: draft.verifyCommand }),
+        })
+      },
+      runJudge: async (request) => { await controller.runJudge(request) },
+      pickWinner: async (request) => { await controller.pickWinner(request) },
+      focus: (target) => { controller.focus(target) },
+    }
+  }
   ctx.remoteAccess.whenAccess('arena/start', () => ctx.slots.inject(
     'conversation.session.panel.section',
     () => ctx.slots.register({
@@ -62,25 +84,22 @@ export function apply(ctx: ClientContext): void {
       order: 270,
       label: () => t('title'),
       locale: NS,
-      inject: (sessionId: SessionId): ArenaInjected => {
-        const controller = controllerOf(sessionId)
-        return {
-          hooks: { arena: controller.store },
-          refresh: async () => { await controller.refresh(sessionId) },
-          getArena: async (arenaId) => { await controller.getArena(arenaId) },
-          start: async (draft) => {
-            await controller.start({
-              parentSessionId: sessionId,
-              prompt: draft.prompt,
-              contestants: draft.contestants,
-              ...(draft.verifyCommand === undefined ? {} : { verifyCommand: draft.verifyCommand }),
-            })
-          },
-          runJudge: async (request) => { await controller.runJudge(request) },
-          pickWinner: async (request) => { await controller.pickWinner(request) },
-          focus: (target) => { controller.focus(target) },
-        }
-      },
+      inject: injectArena,
     }, ArenaView),
   ))
+  ctx.inject(['sidebarRightTabs'], (scope) => {
+    scope.effect(() => scope.remoteAccess.whenAccess('arena/start', () => {
+      const disposeType = scope.sidebarRightTabs.register(arenaDefinition(t))
+      const disposeBody = scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
+        name: 'sidebar.right.pane.tab',
+        key: ARENA_ID,
+        locale: NS,
+        inject: injectArena,
+      }, ArenaView))
+      return () => {
+        disposeBody()
+        disposeType()
+      }
+    }), 'ui-arena: sidebar tab')
+  })
 }

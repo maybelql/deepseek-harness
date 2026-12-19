@@ -1,6 +1,7 @@
 /** Codex adapter: app-server initialize/thread open, streaming items, tools, resume, questions, approvals, steer, and interrupt. */
 import { expect, it } from 'vitest'
 import { createCodexAdapter } from '../src/adapters/codex.ts'
+import type { CollabMcpInjection } from '../src/mcp-injection.ts'
 import type { ExternalHarnessEvent, HarnessOpenSessionOptions } from '../src/types.ts'
 import { adapterDependencies, mountAdapterFixture, readLog, waitForLog } from './harness.ts'
 
@@ -172,4 +173,33 @@ it('reports a failed turn from turn/completed status', async () => {
   })
   await session.dispose()
   expect(result).toEqual({ outcome: 'failed', error: 'codex failure' })
+})
+
+it('injects config.mcp_servers into thread/start and thread/resume and cleans up on dispose', async () => {
+  const fixture = await mountAdapterFixture('codex', 'fake-codex.mjs')
+  const adapter = createCodexAdapter(adapterDependencies(fixture))
+  const mcpServers = {
+    dsh_collab: { url: 'http://127.0.0.1:45123/mcp', bearerToken: 'secret-token' },
+  }
+  let cleaned = 0
+  const makeInjection = (): CollabMcpInjection => ({
+    kind: 'codex-http',
+    mcpServers,
+    async cleanup() { cleaned += 1 },
+  })
+  const session = await adapter.openSession(openOptions({ mcpInjection: makeInjection() }))
+  await session.dispose()
+  const resumed = await adapter.openSession(openOptions({
+    mcpInjection: makeInjection(),
+    resume: { nativeSessionId: 'codex-existing' },
+  }))
+  await resumed.dispose()
+  const log = readLog(fixture.logPath)
+  expect(log.find(row => row['kind'] === 'thread/start')?.['params']).toMatchObject({
+    config: { mcp_servers: mcpServers },
+  })
+  expect(log.find(row => row['kind'] === 'thread/resume')?.['params']).toMatchObject({
+    config: { mcp_servers: mcpServers },
+  })
+  expect(cleaned).toBe(2)
 })
