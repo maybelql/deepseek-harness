@@ -49,6 +49,13 @@ const FILE_STATUS_KEYS = {
   renamed: 'file.renamed',
 } satisfies Record<LaneDiffSummary['files'][number]['status'], WorktreeReviewKey>
 
+const FILE_STATUS_LETTERS = {
+  added: 'A',
+  modified: 'M',
+  deleted: 'D',
+  renamed: 'R',
+} satisfies Record<LaneDiffSummary['files'][number]['status'], string>
+
 const MERGEABILITY_BADGE_CLASS = {
   clean: 'badgeClean',
   conflicts: 'badgeConflicts',
@@ -147,10 +154,14 @@ function FileRow({
   readonly t: DiffViewerTranslate
 }): ReactNode {
   const handleClick = useCallback((): void => { onSelect(file.path) }, [file.path, onSelect])
+  const statusLabel = t(FILE_STATUS_KEYS[file.status])
   return <li>
     <button type="button" className={chipClass(css.fileRow, selected ? css.fileRowSelected : undefined)}
       aria-pressed={selected} data-file-path={file.path} onClick={handleClick}>
-      <span className={css.fileStatus} data-status={file.status}>{t(FILE_STATUS_KEYS[file.status])}</span>
+      <span className={css.fileStatus} data-status={file.status} title={statusLabel}>
+        <span aria-hidden="true">{FILE_STATUS_LETTERS[file.status]}</span>
+      </span>
+      <span className={css.srOnly}>{statusLabel}</span>
       <span className={css.filePath} title={file.path}>{file.path}</span>
       <span className={css.fileStats}>{`+${String(file.insertions)} -${String(file.deletions)}`}</span>
     </button>
@@ -312,6 +323,7 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
   const deletions = files.reduce((total, file) => total + file.deletions, 0)
   const branch = summary?.branch ?? lane?.branch ?? laneId
   const baseBranch = summary?.baseBranch ?? lane?.baseBranch ?? ''
+  const worktreePath = lane?.worktreePath ?? ''
   const mergeability = summary?.mergeability ?? null
   const mergeabilityText = summary === null
     ? null
@@ -324,6 +336,8 @@ export function WorktreeReviewDrawer(props: WorktreeReviewDrawerProps): ReactNod
         <span className={css.branch} title={branch}>{branch}</span>
         {baseBranch === '' ? null : <span className={css.base}>{t('baseBranch', { branch: baseBranch })}</span>}
       </div>
+      {worktreePath === '' ? null : <span className={css.worktreePath} title={worktreePath}
+        data-worktree-path={worktreePath}>{worktreePath}</span>}
       <div className={css.stats}>
         {mergeabilityText === null ? null
           : <span className={chipClass(css.badge, badgeClass)} data-mergeability={mergeability ?? undefined}>{mergeabilityText}</span>}

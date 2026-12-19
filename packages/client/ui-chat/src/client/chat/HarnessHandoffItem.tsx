@@ -24,35 +24,37 @@ export const HarnessHandoffItem = memo(function HarnessHandoffItem({
   const from = harnessDisplayName(data.fromHarnessId)
   const to = harnessDisplayName(data.toHarnessId)
   return (
-    <DisclosureRow
-      className={css.root}
-      icon={<IconBranchOutlineRegular size={14} />}
-      chevronClassName={css.chevron}
-      title={t('message.handoff.title', { from, to })}
-      collapsedContent={(
-        <>
-          <span className={css.sep} aria-hidden />
-          <span className={css.tokens}>{t('message.handoff.tokens', { tokens: compactHandoffTokens(data.estimatedTokens) })}</span>
-        </>
-      )}
-      keepContentWhenOpen
-      open={open}
-      expandable
-      expandOnRowClick
-      onToggle={toggle}
-    >
-      <div className={css.body} data-harness-handoff-body>
-        <div className={css.sectionLabel}>{t('message.handoff.summary')}</div>
-        <pre className={css.digest}>{data.summaryDigest}</pre>
-        {data.changedFiles.length > 0 && (
+    <div className={css.banner} data-from-harness={data.fromHarnessId} data-to-harness={data.toHarnessId}>
+      <DisclosureRow
+        className={css.root}
+        icon={<IconBranchOutlineRegular size={14} />}
+        chevronClassName={css.chevron}
+        title={t('message.handoff.title', { from, to })}
+        collapsedContent={(
           <>
-            <div className={css.sectionLabel}>{t('message.handoff.changedFiles', { count: data.changedFiles.length })}</div>
-            <ul className={css.files}>
-              {data.changedFiles.map(file => <li className={css.file} key={file}>{file}</li>)}
-            </ul>
+            <span className={css.sep} aria-hidden />
+            <span className={css.tokens}>{t('message.handoff.tokens', { tokens: compactHandoffTokens(data.estimatedTokens) })}</span>
           </>
         )}
-      </div>
-    </DisclosureRow>
+        keepContentWhenOpen
+        open={open}
+        expandable
+        expandOnRowClick
+        onToggle={toggle}
+      >
+        <div className={css.body} data-harness-handoff-body>
+          <div className={css.sectionLabel}>{t('message.handoff.summary')}</div>
+          <pre className={css.digest}>{data.summaryDigest}</pre>
+          {data.changedFiles.length > 0 && (
+            <>
+              <div className={css.sectionLabel}>{t('message.handoff.changedFiles', { count: data.changedFiles.length })}</div>
+              <ul className={css.files}>
+                {data.changedFiles.map(file => <li className={css.file} key={file}>{file}</li>)}
+              </ul>
+            </>
+          )}
+        </div>
+      </DisclosureRow>
+    </div>
   )
 })

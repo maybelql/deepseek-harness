@@ -1,6 +1,6 @@
 /** Unified Diff viewer for Worktree review: hunks, line numbers, add/delete highlighting, range selection, and inline comment drafts. */
 import { Fragment, useCallback, useMemo, useState } from 'react'
-import type { ChangeEvent, FormEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import type { ChangeEvent, KeyboardEvent, MouseEvent, ReactNode, SubmitEvent } from 'react'
 import type { LineComment } from '@deepseek-ai/dsh-api-remotes/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -260,7 +260,7 @@ function DiffDraftCard({
     ? t('diff.lineNumber', { line: startLine })
     : t('diff.lineRange', { start: startLine, end: endLine })
   const canSave = body.trim() !== ''
-  const handleSubmit = useCallback((event: FormEvent<HTMLFormElement>): void => {
+  const handleSubmit = useCallback((event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (canSave) onSubmit()
   }, [canSave, onSubmit])

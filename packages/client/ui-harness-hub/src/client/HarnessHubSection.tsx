@@ -48,12 +48,16 @@ export function HarnessHubSection({
   useEffect(() => { void load() }, [load])
   const handleRefreshAll = useCallback(() => { void refreshAll() }, [refreshAll])
   return <section className={css.section}>
-    <h2 className={css.title}>{t('nav')}</h2>
-    <p className={css.intro}>{t('sectionIntro')}</p>
-    <div className={css.toolbar}>
-      <Button variant="outline" size="sm" disabled={state.status === 'loading'}
-        onClick={handleRefreshAll}>{t('refreshAll')}</Button>
-    </div>
+    <header className={css.pageHeader}>
+      <div className={css.heading}>
+        <h2 className={css.title}>{t('nav')}</h2>
+        <p className={css.intro}>{t('sectionIntro')}</p>
+      </div>
+      <div className={css.toolbar}>
+        <Button variant="outline" size="sm" disabled={state.status === 'loading'}
+          onClick={handleRefreshAll}>{t('refreshAll')}</Button>
+      </div>
+    </header>
     {state.status === 'loading' ? <p className={css.loading}>{t('loading')}</p> : null}
     {state.error === null ? null : <p className={css.error} role="alert">{state.error}</p>}
     {state.status === 'ready' && state.harnesses.length === 0 ? <p className={css.empty}>{t('noHarnesses')}</p> : null}

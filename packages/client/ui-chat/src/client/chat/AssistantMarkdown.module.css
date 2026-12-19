@@ -7,13 +7,46 @@
    footer spacing stays fixed when the body is a single block. */
 
 .harnessBadgeRow {
+  --harness-accent: var(--dsw-alias-state-business-primary);
   display: flex;
   align-items: center;
+  gap: 6px;
   margin-bottom: 4px;
+}
+
+.harnessBadgeRow[data-harness-badge="harness:antigravity"] {
+  --harness-accent: var(--dsw-alias-state-done-primary);
+}
+
+.harnessBadgeRow[data-harness-badge="harness:codex"] {
+  --harness-accent: var(--dsw-alias-state-success-primary);
+}
+
+.harnessBadgeRow[data-harness-badge="harness:claude"] {
+  --harness-accent: var(--dsw-alias-state-warn-primary);
+}
+
+.harnessBadgeRow[data-harness-badge="harness:dsh"] {
+  --harness-accent: var(--dsw-alias-state-business-primary);
+}
+
+.harnessBadgeRow::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--harness-accent);
 }
 
 .harnessBadge {
   flex: 0 0 auto;
+}
+
+.harnessBadgeRow .harnessBadge[data-tone='outline'] {
+  border-color: color-mix(in srgb, var(--harness-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--harness-accent) 10%, transparent);
+  color: var(--harness-accent);
 }
 
 .root {

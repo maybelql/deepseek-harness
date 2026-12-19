@@ -1,5 +1,5 @@
 /** One harness card: install, sign-in, models, probe notes, self-check outcome, and the harness's own actions. */
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode, type SubmitEvent } from 'react'
 import type {
   HarnessConnectivityResult, HarnessDescriptor, HarnessPermissionMode, HarnessProvisionProgress,
 } from '@deepseek-ai/dsh-api-remotes/client'
@@ -71,12 +71,22 @@ export function HarnessCard({
   const install = descriptor.install
   const auth = descriptor.auth
   const quota = descriptor.quota
+  const statusKind = install.kind === 'error'
+    ? 'error'
+    : install.kind === 'not-installed'
+      ? 'not-installed'
+      : auth.kind === 'authenticated' ? 'ready' : 'unsigned'
   const dotName = install.kind === 'error'
     ? t('statusOff')
     : install.kind === 'ready' && auth.kind === 'authenticated' ? t('statusReady') : t('statusUnsigned')
   const dotClass = install.kind === 'error'
     ? css.dotError
     : install.kind === 'ready' && auth.kind === 'authenticated' ? css.dotReady : css.dotIdle
+  const statusText = statusKind === 'ready'
+    ? t('statusReady')
+    : statusKind === 'not-installed'
+      ? t('notInstalled')
+      : statusKind === 'error' ? t('statusOff') : t('statusUnsigned')
   // The default model leads; a stable sort keeps the Host's order otherwise.
   const models = [...descriptor.models]
     .sort((left, right) => Number(right.isDefault === true) - Number(left.isDefault === true))
@@ -118,7 +128,7 @@ export function HarnessCard({
   const handleClearPath = useCallback((): void => {
     void saveBinaryPath(descriptor.id, null)
   }, [descriptor.id, saveBinaryPath])
-  const submitPath = (event: FormEvent<HTMLFormElement>): void => {
+  const submitPath = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     setPathFormOpen(false)
     const trimmed = pathDraft.trim()
@@ -128,7 +138,10 @@ export function HarnessCard({
     <div className={css.head}>
       <span className={css.badge} aria-hidden="true">{descriptor.displayName.slice(0, 1)}</span>
       <span className={css.name} title={descriptor.displayName}>{descriptor.displayName}</span>
-      <span className={[css.dot, dotClass].join(' ')} role="img" aria-label={dotName} />
+      <span className={css.statusPill} data-status={statusKind}>
+        <span className={[css.dot, dotClass].join(' ')} role="img" aria-label={dotName} />
+        <span className={css.statusText}>{statusText}</span>
+      </span>
     </div>
     <div className={css.body}>
       {install.kind === 'ready' ? <p className={css.line}>
@@ -139,7 +152,6 @@ export function HarnessCard({
         </span>
       </p>
         : install.kind === 'not-installed' ? <p className={css.line}>
-          <span className={css.lineLabel}>{t('notInstalled')}</span>
           <span className={css.secondary}>{`${t('installHint')} ${install.provisionHint}`}</span>
           {canAutoProvision && <Button variant="outline" size="sm" disabled={busy} onClick={handleProvision}>
             {provisionRunning ? t('installing') : t('installNow')}
@@ -184,7 +196,9 @@ export function HarnessCard({
         {loginState.done && <p className={css.statusLine} role="status">{t('loginDone')}</p>}
       </div>}
       <details className={css.models}>
-        <summary className={css.modelsSummary}>{`${t('models')}: ${String(models.length)}`}</summary>
+        <summary className={css.modelsSummary} title={`${t('models')}: ${String(models.length)}`}>
+          {`${t('models')}: ${String(models.length)}`}
+        </summary>
         {models.length === 0 ? <p className={css.secondary}>{t('noModels')}</p> : (
           <ul className={css.modelList}>
             {models.map(model => <li key={model.id} className={css.modelRow}>

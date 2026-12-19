@@ -294,17 +294,18 @@
   flex-direction: column;
   gap: 2px;
   margin: 4px 0 6px 18px;
-  padding: 8px 10px;
-  border: 0.5px solid var(--dsw-alias-state-warn-primary);
+  padding: 8px 12px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, transparent);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
   border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-state-warn-tertiary);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent);
   color: var(--dsw-alias-state-warn-label);
   font-size: var(--dsh-content-font-size-secondary, 13px);
   line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
 }
 
 .quotaBannerTitle {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .quotaBannerBody,

@@ -27,6 +27,12 @@ const STATUS_KEYS = {
   completed: 'status.completed',
 } satisfies Record<ArenaStatus, ArenaKey>
 
+const STATUS_CLASS = {
+  running: 'statusRunning',
+  reviewing: 'statusReviewing',
+  completed: 'statusCompleted',
+} satisfies Record<ArenaStatus, string>
+
 const VERIFY_KEYS = {
   pending: 'verify.pending',
   pass: 'verify.pass',
@@ -129,7 +135,8 @@ function ContestantCard({
     </div>
     <footer className={css.cardFooter}>
       <span className={chipClass(css.badge, css[VERIFY_BADGE_CLASS[verify]])} data-verify-status={verify}>
-        {t(VERIFY_KEYS[verify])}
+        <span className={css.badgeIcon} aria-hidden="true" />
+        <span className={css.badgeLabel}>{t(VERIFY_KEYS[verify])}</span>
       </span>
       <span className={css.cardActions}>
         <Button variant="outline" size="sm" onClick={handleFocus}>
@@ -229,7 +236,9 @@ export function ArenaView(props: ArenaViewProps): ReactNode {
       </div>
       <div className={css.stats}>
         {arena === null ? null
-          : <span className={chipClass(css.badge, css.statusBadge)} data-status={arena.status}>
+          : <span className={[css.badge, css.statusBadge, css[STATUS_CLASS[arena.status]]].join(' ')}
+            data-status={arena.status}>
+            <span className={css.statusDot} aria-hidden="true" />
             {t(STATUS_KEYS[arena.status])}
           </span>}
         {arena === null ? null : <span className={css.stat}>{t('baseCommit', { commit: arena.baseCommit })}</span>}
@@ -295,7 +304,7 @@ export function ArenaView(props: ArenaViewProps): ReactNode {
           <span>{t('cleanupLosers')}</span>
         </label>
       </div>
-      <section className={css.panel} data-arena-judge="">
+      <section className={[css.panel, css.judgePanel].join(' ')} data-arena-judge="">
         <h3 className={css.sectionTitle}>{t('judge.title')}</h3>
         <div className={css.formGrid}>
           <label className={css.field}>

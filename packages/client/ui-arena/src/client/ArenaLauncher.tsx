@@ -51,16 +51,19 @@ export function asHarnessId(harness: ArenaHarness): HarnessId {
 }
 
 function HarnessOption({
-  harness, checked, onToggle, t,
+  harness, checked, disabled, onToggle, t,
 }: {
   readonly harness: ArenaHarness
   readonly checked: boolean
+  readonly disabled: boolean
   readonly onToggle: (harness: ArenaHarness) => void
   readonly t: ArenaTranslate
 }): ReactNode {
   const handleChange = useCallback((): void => { onToggle(harness) }, [harness, onToggle])
-  return <label className={css.option} data-harness-option={harness}>
-    <input type="checkbox" checked={checked} onChange={handleChange} />
+  const className = [css.option, checked ? css.optionChecked : undefined, disabled ? css.optionDisabled : undefined]
+    .filter(part => part !== undefined && part !== '').join(' ')
+  return <label className={className} data-harness-option={harness} data-selected={checked ? 'true' : undefined}>
+    <input className={css.checkbox} type="checkbox" checked={checked} disabled={disabled} onChange={handleChange} />
     <span className={css.optionLabel}>{t(HARNESS_LABEL_KEYS[harness])}</span>
   </label>
 }
@@ -93,6 +96,7 @@ export function ArenaLauncher({ busy = false, onStart, t }: ArenaLauncherProps):
   const trimmedVerify = verifyCommand.trim()
   const countValid = selected.length >= ARENA_MIN_CONTESTANTS && selected.length <= ARENA_MAX_CONTESTANTS
   const canStart = !busy && countValid && trimmedPrompt.length > 0
+  const atMax = selected.length >= ARENA_MAX_CONTESTANTS
 
   const handleSubmit = useCallback((event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
@@ -112,7 +116,8 @@ export function ArenaLauncher({ busy = false, onStart, t }: ArenaLauncherProps):
       <span className={css.fieldLabel}>{t('contestants', { count: selected.length })}</span>
       <div className={css.options}>
         {ARENA_HARNESSES.map(harness => <HarnessOption key={harness} harness={harness}
-          checked={selected.includes(harness)} onToggle={handleToggle} t={t} />)}
+          checked={selected.includes(harness)} disabled={atMax && !selected.includes(harness)}
+          onToggle={handleToggle} t={t} />)}
       </div>
       <p className={css.hint}>{t('contestantsHint')}</p>
     </div>
