@@ -41,6 +41,9 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionDefinition, ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import type { PlanProjection, PlanUnitState } from './types.ts'
 import { PlanModeError } from './error.ts'
+import { ENTER_PLAN_MODE, EXIT_PLAN_MODE } from './tool-names.ts'
+import { DEFAULT_MUTATING_TOOLS, isBlockedInPlanMode } from './gate.ts'
+import { DEFAULT_PLAN_DIRECTORY, persistPlanArtifact, resolvePlanFilePath } from './plan-file.ts'
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'plan-mode': { kind: 'plan-mode' } & ContextFormed
@@ -48,6 +51,19 @@ declare module '@deepseek-ai/dsh-llm' {
 }
 export type * from './types.ts'
 export { PlanModeError, type PlanModeErrorCode } from './error.ts'
+export { ENTER_PLAN_MODE, EXIT_PLAN_MODE }
+export {
+  DEFAULT_MUTATING_TOOLS,
+  isBlockedInPlanMode,
+  type PlanGateDecision,
+  type PlanGateOptions,
+} from './gate.ts'
+export {
+  DEFAULT_PLAN_DIRECTORY,
+  persistPlanArtifact,
+  resolvePlanFilePath,
+  type PlanArtifactResult,
+} from './plan-file.ts'
 
 declare module '@deepseek-ai/dsh-session/types' {
   interface SessionEventMap {
@@ -66,13 +82,20 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** The model-facing exit tool's name, admitted once the Session enters plan mode. */
-export const EXIT_PLAN_MODE = 'exit_plan_mode'
-
 /** Deployment-owned plan guidance. */
 export interface PlanModeConfig {
   /** Guidance rendered as the `plan:policy` prompt section while plan mode is active. */
   section: string
+  /**
+   * Enforce Plan Mode on the `tools/pre-execute` waterfall by denying mutating
+   * tools. Defaults to `false` for backwards compatibility: without this flag
+   * plan mode restrains through guidance alone, as before.
+   */
+  enforceToolGate?: boolean
+  /** Tool names considered mutating when `enforceToolGate` is enabled. Defaults to {@link DEFAULT_MUTATING_TOOLS}. */
+  mutatingTools?: readonly string[]
+  /** Plan artifact directory relative to the session workspace. Defaults to `.dsh/plans`. */
+  planDirectory?: string
 }
 
 /** The review question's id, echoed in the answer this tool reads. */
@@ -88,6 +111,11 @@ const EXIT_DESCRIPTION
   = 'Use only in plan mode. Present your plan for the user\'s review and, on approval, leave plan mode. '
   + 'The user may approve (carry out the plan from your next step) or keep '
   + 'planning — their feedback comes back in the tool result; revise and present again.'
+
+const ENTER_DESCRIPTION
+  = 'Enter plan mode when a task needs multi-step exploration and a reviewed plan before execution. '
+  + 'While plan mode is active you may inspect the workspace and refine the plan file, but mutating '
+  + `tools are blocked until you present the plan with ${EXIT_PLAN_MODE} and the user approves it.`
 
 /** The plan's first markdown heading (any level), or `undefined` when it has none. */
 function firstHeading(plan: string): string | undefined {
@@ -113,11 +141,32 @@ export function resolveConfig(config: PlanModeConfig): PlanModeConfig {
   if (section.trim() === '') {
     throw new Error('PlanModeConfig needs a non-empty `section`')
   }
-  const unknown = Object.keys(config).filter(key => key !== 'section')
+  const known = new Set(['section', 'enforceToolGate', 'mutatingTools', 'planDirectory'])
+  const unknown = Object.keys(config).filter(key => !known.has(key))
   if (unknown.length > 0) {
     throw new Error(`PlanModeConfig has unknown key(s) ${unknown.join(', ')} — config is { section }`)
   }
-  return { section }
+  const enforceToolGate = (config as Partial<PlanModeConfig>).enforceToolGate
+  if (enforceToolGate !== undefined && typeof enforceToolGate !== 'boolean') {
+    throw new Error('PlanModeConfig `enforceToolGate` must be a boolean')
+  }
+  const mutatingTools = (config as Partial<PlanModeConfig>).mutatingTools
+  if (mutatingTools !== undefined) {
+    if (!Array.isArray(mutatingTools) || mutatingTools.some(name => typeof name !== 'string' || name.trim() === '')) {
+      throw new Error('PlanModeConfig `mutatingTools` must be an array of non-empty tool names')
+    }
+  }
+  const planDirectory = (config as Partial<PlanModeConfig>).planDirectory
+  if (planDirectory !== undefined && (typeof planDirectory !== 'string' || planDirectory.trim() === '')) {
+    throw new Error('PlanModeConfig `planDirectory` must be a non-empty string')
+  }
+  // Preserve the caller's exact shape so `{ section }` stays `{ section }`.
+  return {
+    section,
+    ...(enforceToolGate === undefined ? {} : { enforceToolGate }),
+    ...(mutatingTools === undefined ? {} : { mutatingTools: [...mutatingTools] }),
+    ...(planDirectory === undefined ? {} : { planDirectory }),
+  }
 }
 
 const planUnitStateSchema: ZodType<PlanUnitState> = zod.object({
@@ -180,9 +229,14 @@ export class PlanModeController extends Service {
 
   /** Validated deployment-owned guidance. */
   private readonly section: string
+  private readonly enforceToolGate: boolean
+  private readonly mutatingTools: ReadonlySet<string>
+  private readonly planDirectory: string
   private planProjectionHandle: ProjectionHandle<PlanUnitState> | undefined
   /** The exit tool, added for each Agent whose plan mode has been selected or entered. */
   private readonly exitTool: AgentToolRegistry
+  /** The enter tool, admitted for inactive Agents only when hard gating is enabled. */
+  private enterTool: AgentToolRegistry | undefined
 
   /**
    * Latest selection per session awaiting the next accepted in-turn pre-step.
@@ -193,7 +247,11 @@ export class PlanModeController extends Service {
 
   constructor(ctx: Context, config: PlanModeConfig = { section: '' }) {
     super(ctx, 'planMode')
-    this.section = resolveConfig(config).section
+    const resolved = resolveConfig(config)
+    this.section = resolved.section
+    this.enforceToolGate = resolved.enforceToolGate ?? false
+    this.mutatingTools = new Set(resolved.mutatingTools ?? DEFAULT_MUTATING_TOOLS)
+    this.planDirectory = resolved.planDirectory ?? DEFAULT_PLAN_DIRECTORY
     this.exitTool = new AgentToolRegistry()
   }
 
@@ -228,6 +286,29 @@ export class PlanModeController extends Service {
       },
     })
     this.planProjectionHandle = await ctx.sessionProjections.register(planProjectionDefinition)
+    if (this.enforceToolGate) {
+      ctx.on('tools/pre-execute', async (exec, next) => {
+        const agent = exec.agent
+        if (agent === undefined) return next()
+        const active = this.loggedActive(agent.session)
+          || this.pendingIntents.get(agent.session)?.active === true
+        if (!active) return next()
+        const cwd = this.sessionCwd(agent.session)
+        const allowedPlanFilePath = cwd === undefined
+          ? undefined
+          : resolvePlanFilePath(cwd, agent.session.id, this.planDirectory)
+        const decision = isBlockedInPlanMode(exec.name, exec.arguments, {
+          mutatingTools: this.mutatingTools,
+          ...allowedPlanFilePath === undefined ? {} : { allowedPlanFilePath },
+          ...cwd === undefined ? {} : { cwd },
+        })
+        if (!decision.blocked) return next()
+        return {
+          kind: 'deny' as const,
+          reason: decision.reason ?? `${exec.name} is blocked in Plan Mode; call ${EXIT_PLAN_MODE} for user approval first.`,
+        }
+      })
+    }
     let disposed = false
     // Pre-step is outside Session.append publication, so it can append the
     // log-only mode event inside an open turn without re-entering the session.
@@ -343,6 +424,14 @@ export class PlanModeController extends Service {
         if (!/^#\s+\S/.test(args.plan.trim())) {
           throw new ToolArgsError([`${EXIT_PLAN_MODE} requires a non-empty markdown plan starting with a # heading`])
         }
+        const cwd = this.sessionCwd(agent.session)
+        if (cwd !== undefined) {
+          try {
+            await persistPlanArtifact(resolvePlanFilePath(cwd, agent.session.id, this.planDirectory), args.plan)
+          } catch (error) {
+            ctx.logger.warn('dsh-plan-mode: failed to persist plan artifact: %o', error)
+          }
+        }
         const interaction = ctx.get('userQuestions')
         if (interaction === undefined) {
           throw new ToolContextUnavailableError(
@@ -417,6 +506,56 @@ export class PlanModeController extends Service {
     })), 'dsh-plan-mode: exit tool')
     // Including after registration lets a name conflict fail this service at load.
     ctx.tools.include(this.exitTool)
+    if (this.enforceToolGate) {
+      const enterTool = new AgentToolRegistry()
+      this.enterTool = enterTool
+      ctx.effect(() => enterTool.register(defineTool({
+        name: ENTER_PLAN_MODE,
+        environment: 'independent',
+        description: ENTER_DESCRIPTION,
+        parameters: {
+          reason: { type: 'string', description: 'Optional short reason for entering plan mode.' },
+        },
+        output: {
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              entered: { type: 'boolean', required: true },
+              reason: { type: 'string' },
+            },
+          },
+          render: (_args, { entered }) => [{
+            type: 'text',
+            text: entered
+              ? `Plan mode is active. Explore read-only, refine the plan file if needed, and call ${EXIT_PLAN_MODE} for user approval before changing project files.`
+              : 'Plan mode is already active.',
+          }],
+        },
+        execute: async (args, exec) => {
+          const agent = exec.agent
+          if (agent === undefined) {
+            throw new ToolContextUnavailableError(`${ENTER_PLAN_MODE} requires a calling agent`)
+          }
+          const outcome = this.set(agent, true)
+          const trimmedReason = args.reason?.trim()
+          if (outcome === 'noop' || outcome === 'cancelled') return { entered: false }
+          return {
+            entered: true,
+            ...(trimmedReason === undefined || trimmedReason === '' ? {} : { reason: trimmedReason }),
+          }
+        },
+        presentCall: (args) => ({
+          card: 'generic',
+          title: args.reason === undefined || args.reason.trim() === ''
+            ? 'Enter plan mode'
+            : `Enter plan mode: ${args.reason.trim()}`,
+          kind: 'other',
+          content: [{ type: 'text', text: 'Enter plan mode' }],
+        }),
+      })), 'dsh-plan-mode: enter tool')
+      ctx.tools.include(enterTool)
+    }
     // Agents created before this service loaded receive no creation event.
     for (const agent of ctx.agents.list()) this.offerExit(agent)
   }
@@ -425,6 +564,17 @@ export class PlanModeController extends Service {
   private offerExit(agent: Agent): void {
     const offered = this.selectedActive(agent.session) || this.planState(agent.session).entered
     this.exitTool.set(agent, offered ? [EXIT_PLAN_MODE] : [])
+    if (this.enterTool !== undefined) {
+      const active = this.loggedActive(agent.session)
+        || this.pendingIntents.get(agent.session)?.active === true
+      this.enterTool.set(agent, active ? [] : [ENTER_PLAN_MODE])
+    }
+  }
+
+  /** The Session workspace directory when the Session records a valid one. */
+  private sessionCwd(session: Session): string | undefined {
+    const cwd = session.header.cwd
+    return typeof cwd === 'string' && cwd.trim() !== '' ? cwd : undefined
   }
 
   private loggedActive(session: Session): boolean {
