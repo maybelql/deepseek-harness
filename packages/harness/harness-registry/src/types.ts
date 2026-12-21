@@ -134,6 +134,13 @@ export interface HarnessModelInfo {
   readonly displayName: string
   readonly isDefault?: boolean
   readonly effortLevels?: readonly string[]
+  /** Preferred default reasoning effort when `effortLevels` is populated. */
+  readonly defaultEffort?: string
+  /**
+   * Map from normalized reasoning effort id (`low`, `medium`, `high`, `xhigh`, etc.)
+   * to the underlying wire model id when a harness exposes effort variants as separate ids.
+   */
+  readonly effortModelIds?: Readonly<Record<string, string>>
   readonly contextWindow?: number
 }
 

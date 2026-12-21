@@ -188,11 +188,15 @@ export function apply(ctx: Context): void {
   new TimerService(ctx)
   const inspect = new ClientCordisInspectRegistry({
     sync: async (providers) => {
-      const answered = await ctx.remote.dynamicCordisRunner.syncInspectManifest(providers)
+      const runnerRemote = (ctx.remote as Partial<typeof ctx.remote>).dynamicCordisRunner
+      if (typeof runnerRemote?.syncInspectManifest !== 'function') return
+      const answered = await runnerRemote.syncInspectManifest(providers)
       if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
     },
     resolve: async (agentId, requestId, resolution) => {
-      const answered = await ctx.remote.dynamicCordisRunner.resolveInspectQuery(agentId, requestId, resolution)
+      const runnerRemote = (ctx.remote as Partial<typeof ctx.remote>).dynamicCordisRunner
+      if (typeof runnerRemote?.resolveInspectQuery !== 'function') return
+      const answered = await runnerRemote.resolveInspectQuery(agentId, requestId, resolution)
       if (!answered.ok) throw new Error(`${answered.error.code}: ${answered.error.message}`)
     },
   })

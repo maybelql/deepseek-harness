@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX 工具",
+    "description": "编译 LaTeX 项目、检查工具链状态并清理辅助构建文件。"
+  }
+}

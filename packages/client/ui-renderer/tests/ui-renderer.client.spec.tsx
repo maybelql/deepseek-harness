@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { Context } from '@deepseek-ai/cordis'
 import { useLayoutEffect } from 'react'
+import { flushSync } from 'react-dom'
 import { createClientModuleSystem, type ClientModuleLoader, type ClientModuleLoaderTarget } from '@deepseek-ai/dsh-client-modules/client'
 import { SlotRegistry } from '../src/client/registry.ts'
 import type { SlotScopeAdapter, StandardSourceBinding } from '../src/client/index.ts'
@@ -22,7 +23,7 @@ const stabilize = async (fn: () => void | Promise<void>): Promise<void> => {
   await act(async () => { await fn() })
 }
 
-async function bench(beforeApply?: (modules: ClientModuleLoader) => void) {
+async function bench(beforeApply?: (modules: ClientModuleLoader) => void, customAdapter?: SlotScopeAdapter) {
   const ctx = new Context()
   const target: ClientModuleLoaderTarget = {
     mode: 'queue', pendingQueue: [], load: () => {},
@@ -44,7 +45,7 @@ async function bench(beforeApply?: (modules: ClientModuleLoader) => void) {
     getSnapshot: () => absentBinding,
     subscribe: () => () => {},
   }
-  const adapter: SlotScopeAdapter = {
+  const adapter: SlotScopeAdapter = customAdapter ?? {
     current,
     bindingSource: () => current,
   }
@@ -352,5 +353,79 @@ describe('UI renderer plugin', () => {
     await stabilize(() => fiber.dispose())
     expect(ctx.get('uiRenderer')).toBeUndefined()
     expect(() => slots.renderSlot('root', {})).toThrow('not installed')
+  })
+
+  it('automatically remounts after a transient post-mount uncaught root error', async () => {
+    vi.useFakeTimers()
+    const reportError = vi.fn()
+    vi.stubGlobal('reportError', reportError)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      let shouldThrow = false
+      const listeners = new Set<() => void>()
+      const absentBinding: StandardSourceBinding = { key: undefined, hooks: {}, keyedHooks: {}, props: {} }
+      const current = {
+        getSnapshot: () => {
+          if (shouldThrow) throw new Error('transient scope crash')
+          return absentBinding
+        },
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      }
+      const { ctx, slots } = await bench(undefined, { current, bindingSource: () => current })
+      slots.register({ name: 'root' }, () => <div data-testid="root-probe">ok</div>)
+
+      const el = container()
+      act(() => { mounted.push(ctx.get('uiRenderer')!.mount(el)) })
+      expect(el.querySelector('[data-testid="root-probe"]')?.textContent).toBe('ok')
+
+      shouldThrow = true
+      flushSync(() => { for (const fn of [...listeners]) fn() })
+      expect(reportError).toHaveBeenCalledTimes(1)
+
+      shouldThrow = false
+      vi.advanceTimersByTime(250)
+      expect(el.querySelector('[data-testid="root-probe"]')?.textContent).toBe('ok')
+      expect(el.querySelector('[data-dsh-root-recovery]')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
+  it('renders a recovery card instead of a white screen when auto-recovery repeatedly fails', async () => {
+    vi.useFakeTimers()
+    const reportError = vi.fn()
+    vi.stubGlobal('reportError', reportError)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      let shouldThrow = false
+      const listeners = new Set<() => void>()
+      const absentBinding: StandardSourceBinding = { key: undefined, hooks: {}, keyedHooks: {}, props: {} }
+      const current = {
+        getSnapshot: () => {
+          if (shouldThrow) throw new Error('persistent scope crash')
+          return absentBinding
+        },
+        subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+      }
+      const { ctx, slots } = await bench(undefined, { current, bindingSource: () => current })
+      slots.register({ name: 'root' }, () => <div data-testid="root-probe">ok</div>)
+
+      const el = container()
+      act(() => { mounted.push(ctx.get('uiRenderer')!.mount(el)) })
+      expect(el.querySelector('[data-testid="root-probe"]')).not.toBeNull()
+
+      shouldThrow = true
+      flushSync(() => { for (const fn of [...listeners]) fn() })
+      vi.advanceTimersByTime(1000)
+
+      const recovery = el.querySelector('[data-dsh-root-recovery]')
+      expect(recovery).not.toBeNull()
+      expect(recovery?.textContent).toContain('persistent scope crash')
+      expect(recovery?.querySelector('button')).not.toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 })

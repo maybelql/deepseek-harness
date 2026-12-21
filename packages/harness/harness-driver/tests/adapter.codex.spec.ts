@@ -203,3 +203,26 @@ it('injects config.mcp_servers into thread/start and thread/resume and cleans up
   })
   expect(cleaned).toBe(2)
 })
+
+it('emits incremental disjoint Codex token usage and context window without double-counting repeated totals', async () => {
+  const fixture = await mountAdapterFixture('codex', 'fake-codex.mjs')
+  const adapter = createCodexAdapter(adapterDependencies(fixture, { FAKE_CODEX_USAGE: '1' }))
+  const session = await adapter.openSession(openOptions({ model: 'gpt-5.3-codex' }))
+  const events: ExternalHarnessEvent[] = []
+  await session.runTurn({ prompt: 'usage', model: 'gpt-5.3-codex', signal: new AbortController().signal, emit: (event) => { events.push(event) } })
+  await session.dispose()
+  const usageEvents = events.filter(event => event.type === 'usage')
+  expect(usageEvents).toEqual([
+    {
+      type: 'usage',
+      model: 'gpt-5.3-codex',
+      usage: { inputTokens: 500, cacheReadTokens: 1500, outputTokens: 200, reasoningTokens: 60, totalTokens: 2200 },
+    },
+    {
+      type: 'usage',
+      model: 'gpt-5.3-codex',
+      usage: { inputTokens: 200, cacheReadTokens: 1000, outputTokens: 150, reasoningTokens: 50, totalTokens: 1350 },
+    },
+  ])
+  expect(events).toContainEqual({ type: 'context-window', contextWindow: 200000 })
+})

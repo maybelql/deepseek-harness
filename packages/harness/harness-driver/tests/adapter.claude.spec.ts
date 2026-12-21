@@ -186,3 +186,37 @@ it('passes --mcp-config to Claude and removes the injected config file on dispos
   expect(cleaned).toBe(1)
   expect(existsSync(configPath)).toBe(false)
 })
+
+it('emits deduplicated Claude token usage and context window from stream_event and result frames', async () => {
+  const fixture = await mountAdapterFixture('claude', 'fake-claude.mjs')
+  const adapter = createClaudeAdapter(adapterDependencies(fixture, { FAKE_CLAUDE_USAGE: '1' }))
+  const session = await adapter.openSession(openOptions())
+  const events: ExternalHarnessEvent[] = []
+  await session.runTurn({ prompt: 'usage', model: '@default', signal: new AbortController().signal, emit: (event) => { events.push(event) } })
+  await session.dispose()
+  const usageEvents = events.filter(event => event.type === 'usage')
+  expect(usageEvents).toHaveLength(1)
+  expect(usageEvents[0]).toEqual({
+    type: 'usage',
+    model: 'claude-sonnet-4-6',
+    usage: { inputTokens: 400, outputTokens: 120, cacheReadTokens: 1200, cacheWriteTokens: 100, totalTokens: 1820 },
+  })
+  expect(events).toContainEqual({ type: 'context-window', contextWindow: 200000 })
+})
+
+it('falls back to result.usage and total_cost_usd when per-message usage is absent', async () => {
+  const fixture = await mountAdapterFixture('claude', 'fake-claude.mjs')
+  const adapter = createClaudeAdapter(adapterDependencies(fixture, { FAKE_CLAUDE_USAGE: 'result-only' }))
+  const session = await adapter.openSession(openOptions())
+  const events: ExternalHarnessEvent[] = []
+  await session.runTurn({ prompt: 'usage', model: '@default', signal: new AbortController().signal, emit: (event) => { events.push(event) } })
+  await session.dispose()
+  const usageEvents = events.filter(event => event.type === 'usage')
+  expect(usageEvents).toHaveLength(1)
+  expect(usageEvents[0]).toEqual({
+    type: 'usage',
+    model: 'claude-opus-4-6',
+    costUsd: 0.015,
+    usage: { inputTokens: 500, outputTokens: 250, cacheReadTokens: 2000, cacheWriteTokens: 300, totalTokens: 3050 },
+  })
+})

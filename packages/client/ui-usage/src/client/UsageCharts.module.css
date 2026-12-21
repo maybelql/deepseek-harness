@@ -1,0 +1,307 @@
+/* Trend chart card; categorical series slots follow a validated adjacent order
+   over semantic aliases so both light and dark palettes swap automatically. */
+.card {
+  --usage-series-1: var(--dsw-alias-state-business-primary);
+  --usage-series-2: var(--dsw-alias-state-warn-primary);
+  --usage-series-3: var(--dsw-alias-state-done-primary);
+  --usage-series-4: var(--dsw-alias-state-success-primary);
+  --usage-cost-fill: var(--dsw-alias-state-business-primary);
+  --usage-savings-fill: var(--dsw-alias-state-success-primary);
+  --usage-surface: var(--dsw-alias-bg-layer-1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.modeTabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-module-platform);
+}
+
+.modeTab {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .modeTab:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.modeTab:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.modeTabActive {
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3);
+}
+
+.plotWrap {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.axisText {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gridLine {
+  stroke: var(--dsw-alias-border-l2);
+  stroke-width: 1;
+}
+
+.baseline {
+  stroke: var(--dsw-alias-border-l3);
+  stroke-width: 1;
+}
+
+.hoverBand {
+  fill: var(--dsw-alias-interactive-bg-hover);
+}
+
+.hitTarget {
+  fill: transparent;
+  outline: none;
+  cursor: default;
+}
+
+.hitTarget:focus-visible {
+  stroke: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  stroke-width: 1.5;
+}
+
+.tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  box-sizing: border-box;
+  min-width: 184px;
+  max-width: min(260px, 70%);
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-primary);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tooltipLabel {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.tooltipTime {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.tooltipRows {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+
+.tooltipRows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tooltipRows dt {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.tooltipRows dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 2px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.swatchSavings {
+  opacity: 0.55;
+}
+
+.empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+}
+
+.details {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.details summary {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  border-radius: var(--dsw-radius-xs);
+  user-select: none;
+}
+
+@media (hover: hover) {
+  .details summary:hover {
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.details summary:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.tableWrap {
+  max-height: 220px;
+  margin-top: 8px;
+  overflow: auto;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dataTable th,
+.dataTable td {
+  padding: 6px 10px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.dataTable tr:last-child th,
+.dataTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.dataTable thead th {
+  position: sticky;
+  top: 0;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 500;
+}
+
+.dataTable tbody th {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 400;
+}
+
+.dataTable .numeric {
+  text-align: right;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .card {
+    padding: 14px 14px;
+  }
+}

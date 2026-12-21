@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX エンジン",
+    "description": "ローカル TeX ツールチェーンの検出、PDF コンパイル、診断解析を行います。"
+  }
+}

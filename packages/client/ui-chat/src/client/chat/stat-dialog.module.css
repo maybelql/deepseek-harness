@@ -105,6 +105,36 @@
   white-space: nowrap;
 }
 
+.savings {
+  color: var(--dsw-alias-state-success-primary);
+  font-weight: 500;
+}
+
+.footerRule {
+  margin: 10px 0 8px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.footerLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.footerLink:hover {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent);
+}
+
 @position-try --dsh-stat-window {
   position-area: none;
   top: max(12px, var(--dsh-frame-overlay-top, 12px));

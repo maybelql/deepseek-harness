@@ -15,6 +15,7 @@ import {
   type ContentBlock,
   type LlmAttemptId,
   type StreamChunk,
+  type TokenUsage,
   type ToolCallId,
 } from '@deepseek-ai/dsh-llm'
 import type { AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
@@ -67,6 +68,31 @@ function rejectOptionId(options: readonly HarnessApprovalOption[]): string {
   return chosen?.optionId ?? 'reject'
 }
 
+/** Sum two disjoint {@link TokenUsage} observations into one step accounting record. */
+function mergeTokenUsage(previous: TokenUsage | undefined, next: TokenUsage): TokenUsage {
+  if (previous === undefined) return { ...next }
+  const inputTokens = previous.inputTokens + next.inputTokens
+  const outputTokens = previous.outputTokens + next.outputTokens
+  const cacheReadTokens = previous.cacheReadTokens !== undefined || next.cacheReadTokens !== undefined
+    ? (previous.cacheReadTokens ?? 0) + (next.cacheReadTokens ?? 0)
+    : undefined
+  const cacheWriteTokens = previous.cacheWriteTokens !== undefined || next.cacheWriteTokens !== undefined
+    ? (previous.cacheWriteTokens ?? 0) + (next.cacheWriteTokens ?? 0)
+    : undefined
+  const reasoningTokens = previous.reasoningTokens !== undefined || next.reasoningTokens !== undefined
+    ? (previous.reasoningTokens ?? 0) + (next.reasoningTokens ?? 0)
+    : undefined
+  const totalTokens = inputTokens + outputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+    ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+  }
+}
+
 /** Translate normalized external events into one DSH Session's turn. */
 export class HarnessEventBridge {
   private readonly session: Session
@@ -90,6 +116,9 @@ export class HarnessEventBridge {
   private openBlock: OpenBlock | undefined
   private accumulator = new AssistantStreamAccumulator()
   private readonly tools = new Map<string, PendingToolCall>()
+  private pendingUsage: TokenUsage | undefined
+  private observedModel: string | undefined
+  private lastContextWindow: number | undefined
   private finished = false
 
   /** @param options - session, turn identity, provider/model source, stream sink, and relay. */
@@ -136,6 +165,12 @@ export class HarnessEventBridge {
       case 'tool-call-ended':
         this.endToolCall(event.callId, event.output, event.isError, event.exitCode)
         break
+      case 'usage':
+        this.recordUsage(event.usage, event.model)
+        break
+      case 'context-window':
+        this.recordContextWindow(event.contextWindow)
+        break
       case 'approval':
         this.handleApproval(event)
         break
@@ -178,6 +213,10 @@ export class HarnessEventBridge {
     }
     if (this.openBlock !== undefined || this.blocks.length > 0 || this.streamStarted) {
       this.settleAssistantMessage(interrupted)
+    }
+    if (this.pendingUsage !== undefined) {
+      this.flushTrailingUsage(this.pendingUsage)
+      this.pendingUsage = undefined
     }
     this.closeStep()
   }
@@ -399,17 +438,53 @@ export class HarnessEventBridge {
     if (!this.streamStarted) this.ensureStreamStarted()
     const message: AssistantMessage = createAssistantMessage({
       content: this.blocks,
-      source: { provider: this.provider, model: this.modelLabel },
+      source: { provider: this.provider, model: this.observedModel ?? this.modelLabel },
     })
+    const usage = this.pendingUsage
+    this.pendingUsage = undefined
     const committed = this.session.append('assistant/message', {
       turn: this.turn,
       step: this.step,
       message,
       stream: [...this.accumulator.snapshot()],
+      ...(usage === undefined ? {} : { usage }),
       ...(interrupted ? { interrupted: true } : {}),
     }, { surfaceOp: 'append' })
     this.emitStreamEnd(Number(committed.seq))
     this.resetMessageState()
+  }
+
+  /** Record step usage and forward it onto an open stream when active. */
+  private recordUsage(usage: TokenUsage, model: string | undefined): void {
+    if (model !== undefined && model.trim() !== '') this.observedModel = model.trim()
+    this.pendingUsage = mergeTokenUsage(this.pendingUsage, usage)
+    if (this.streamStarted && !this.streamEnded) {
+      this.emitChunk({ type: 'usage', usage })
+    }
+  }
+
+  /** Persist a newly observed positive context window via `request/context`. */
+  private recordContextWindow(contextWindow: number): void {
+    if (!Number.isInteger(contextWindow) || contextWindow <= 0) return
+    if (contextWindow === this.lastContextWindow) return
+    this.lastContextWindow = contextWindow
+    this.session.append('request/context', {
+      provider: this.provider,
+      model: this.observedModel ?? this.modelLabel,
+      contextWindow,
+    })
+  }
+
+  /** Commit trailing usage that arrived after the final assistant message settled. */
+  private flushTrailingUsage(usage: TokenUsage): void {
+    this.ensureStep()
+    const accumulator = new AssistantStreamAccumulator()
+    accumulator.push({ time: Date.now(), chunk: { type: 'usage', usage } })
+    this.session.append('assistant/attempt', {
+      turn: this.turn,
+      step: this.step,
+      stream: [...accumulator.snapshot()],
+    })
   }
 
   /** Clear per-assistant-message streaming state. */

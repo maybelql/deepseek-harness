@@ -4,6 +4,7 @@
  * @module @deepseek-ai/dsh-harness-driver/types
  */
 
+import type { TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { HarnessPermissionMode } from '@deepseek-ai/dsh-harness-registry'
 import type { CollabMcpInjection } from './mcp-injection.ts'
@@ -110,6 +111,19 @@ export type ExternalHarnessEvent =
     readonly output?: string
     readonly isError?: boolean
     readonly exitCode?: number
+  }
+  | {
+    readonly type: 'usage'
+    readonly usage: TokenUsage
+    /** Actual model id reported by the runtime for this step, when known. */
+    readonly model?: string
+    /** Runtime-reported USD cost for diagnostics, when present. */
+    readonly costUsd?: number
+  }
+  | {
+    readonly type: 'context-window'
+    readonly contextWindow: number
+    readonly usedTokens?: number
   }
   | ExternalApprovalEvent
   | ExternalQuestionEvent

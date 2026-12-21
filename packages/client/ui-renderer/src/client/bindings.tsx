@@ -1,5 +1,5 @@
 /** Internal React bindings for renderer hosts and standard-source scopes. */
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
 import type {
   HostObservable,
   KeyedStandardSource,
@@ -184,7 +184,22 @@ export function RootStandardProvider({ children }: { children: ReactNode }) {
   return <RootBindingContext.Provider value={binding}>{children}</RootBindingContext.Provider>
 }
 
-/** Subscribe to the scope roster before resolving and binding its current adapter. */
+const EMPTY_SCOPE_BINDING: StandardSourceBinding = { key: undefined, props: {}, hooks: {}, keyedHooks: {} }
+const emptyScopeSource: HostObservable<StandardSourceBinding> = {
+  getSnapshot: () => EMPTY_SCOPE_BINDING,
+  subscribe: () => () => {},
+}
+
+/**
+ * Subscribe to the scope roster before resolving and binding its current adapter.
+ *
+ * Initial boot without an installed adapter still fails loud with
+ * {@link SlotAssemblyError}. Once an adapter has mounted at least once, a
+ * transient uninstall during live plugin reload (HMR, plugin updates, or
+ * remote-namespace replacement) suspends children cleanly while staying
+ * subscribed to `host.scopeRevision`, so the tree restores as soon as the
+ * replacement adapter installs instead of permanently unmounting the React root.
+ */
 export function ScopeProvider({
   scope,
   children,
@@ -193,9 +208,14 @@ export function ScopeProvider({
   children: ReactNode
 }) {
   const host = useHost()
+  const hadAdapterRef = useRef(false)
   observableHook(host.scopeRevision)(value => value)
   const adapter = host.scope(scope)
-  if (adapter === undefined) throw new SlotAssemblyError(`scope '${scope}' rendered without an installed adapter`)
-  const binding = observableHook(adapter.current)(value => value)
+  if (adapter !== undefined) hadAdapterRef.current = true
+  const binding = observableHook(adapter?.current ?? emptyScopeSource)(value => value)
+  if (adapter === undefined) {
+    if (hadAdapterRef.current) return null
+    throw new SlotAssemblyError(`scope '${scope}' rendered without an installed adapter`)
+  }
   return <ScopeBindingContext.Provider value={binding}>{children}</ScopeBindingContext.Provider>
 }

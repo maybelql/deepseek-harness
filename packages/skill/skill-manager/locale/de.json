@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skill-Manager",
+    "description": "Listet, liest, erstellt, speichert und löscht lokale Skill-Dateien in globalen und projektspezifischen Skill-Wurzeln."
+  }
+}

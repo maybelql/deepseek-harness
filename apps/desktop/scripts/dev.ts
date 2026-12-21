@@ -1,7 +1,8 @@
 /** Build and launch the unpackaged Electron shell against the current workspace. */
 
 import { spawn, execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -18,6 +19,14 @@ const APP_ROOT = resolve(import.meta.dirname, '..')
 const REPOSITORY_ROOT = resolve(APP_ROOT, '..', '..')
 const BUILD_ROOT = join(APP_ROOT, '.desktop-build')
 const DEVELOPMENT_ROOT = join(BUILD_ROOT, 'development')
+const PROJECT_FINGERPRINT_FILES = [
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'apps/cli/package.json',
+  'apps/desktop-host/package.json',
+  'apps/desktop/package.json',
+  'packages/bundle/web-app/package.json',
+] as const
 
 interface PackageManifest {
   readonly version?: string
@@ -27,6 +36,19 @@ function packageVersion(path: string, subject: string): string {
   const manifest = JSON.parse(readFileSync(path, 'utf8')) as PackageManifest
   if (typeof manifest.version !== 'string') throw new Error(`desktop development: ${subject} has no version`)
   return manifest.version
+}
+
+/** Digest of the inputs that decide the disposable development project's links and release identity. */
+function developmentProjectFingerprint(release: DesktopRelease): string {
+  const hash = createHash('sha256')
+  for (const file of PROJECT_FINGERPRINT_FILES) {
+    hash.update(file)
+    hash.update('\0')
+    hash.update(readFileSync(join(REPOSITORY_ROOT, file)))
+    hash.update('\0')
+  }
+  hash.update(JSON.stringify({ version: release.version, nodeVersion: release.nodeVersion }))
+  return hash.digest('hex')
 }
 
 function debugPort(name: string, fallback: number): number {
@@ -80,7 +102,7 @@ async function launchElectron(): Promise<void> {
     DSH_HOME: home,
     DSH_DESKTOP_PRIMARY_RUNTIME_DIR: process.env.DSH_DESKTOP_PRIMARY_RUNTIME_DIR ?? developmentRuntimeDirectory(),
     DSH_DESKTOP_HOST_INSPECT_PORT: String(hostPort),
-    DSH_DESKTOP_OPEN_DEVTOOLS: process.env.DSH_DESKTOP_OPEN_DEVTOOLS ?? '1',
+    DSH_DESKTOP_OPEN_DEVTOOLS: process.env.DSH_DESKTOP_OPEN_DEVTOOLS ?? '0',
     ELECTRON_ENABLE_LOGGING: process.env.ELECTRON_ENABLE_LOGGING ?? '1',
   }
   console.log(`desktop development: DSH_HOME=${home}`)
@@ -132,14 +154,29 @@ async function main(): Promise<void> {
       { encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).trim(),
     pnpmVersion,
   }
-  prepareDevelopmentProject({
-    projectDir: join(DEVELOPMENT_ROOT, 'project'),
-    cliDir: join(REPOSITORY_ROOT, 'apps', 'cli'),
-    hostDir: join(REPOSITORY_ROOT, 'apps', 'desktop-host'),
-    dependencyDir: join(REPOSITORY_ROOT, 'node_modules', '.pnpm', 'node_modules'),
-    release,
-    target: resolveDesktopBuildTarget(),
-  })
+  const projectDir = join(DEVELOPMENT_ROOT, 'project')
+  const fingerprintPath = join(DEVELOPMENT_ROOT, '.project-fingerprint')
+  const fingerprint = developmentProjectFingerprint(release)
+  const storedFingerprint = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : undefined
+  if (
+    process.env.DSH_DESKTOP_FAST_START === '1'
+    && process.env.DSH_DESKTOP_REFRESH_LINKS !== '1'
+    && existsSync(join(projectDir, 'package.json'))
+    && storedFingerprint === fingerprint
+  ) {
+    console.log('desktop development: fast start, reusing prepared project links (unchanged)')
+  } else {
+    prepareDevelopmentProject({
+      projectDir,
+      cliDir: join(REPOSITORY_ROOT, 'apps', 'cli'),
+      hostDir: join(REPOSITORY_ROOT, 'apps', 'desktop-host'),
+      dependencyDir: join(REPOSITORY_ROOT, 'node_modules', '.pnpm', 'node_modules'),
+      release,
+      target: resolveDesktopBuildTarget(),
+    })
+    mkdirSync(DEVELOPMENT_ROOT, { recursive: true })
+    writeFileSync(fingerprintPath, `${fingerprint}\n`)
+  }
   const fastStart = process.env.DSH_DESKTOP_FAST_START === '1'
     && existsSync(join(developmentRuntimeDirectory(), 'runtime.json'))
   if (fastStart) {

@@ -17,11 +17,22 @@ export type CapturingRootOptions = RootOptions & HydrationOptions & {
 export class RootErrorCapture {
   private captured: unknown[] | undefined
 
+  /**
+   * @param onLateError - Optional post-mount recovery hook invoked when an uncaught
+   *   React error escapes outside a synchronous `run()` operation (after React has
+   *   unmounted the root tree).
+   */
+  constructor(private readonly onLateError?: (error: unknown) => void) {}
+
   /** Options to pass when the root is created. */
   readonly options: CapturingRootOptions = {
     onUncaughtError: (error: unknown) => {
-      if (this.captured === undefined) globalThis.reportError(error)
-      else this.captured.push(error)
+      if (this.captured === undefined) {
+        globalThis.reportError(error)
+        this.onLateError?.(error)
+      } else {
+        this.captured.push(error)
+      }
     },
   }
 

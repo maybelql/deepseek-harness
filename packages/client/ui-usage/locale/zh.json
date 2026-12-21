@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "用量与成本",
+    "description": "侧栏的 Token 用量与成本分析页面，汇总 DSH 及各 CLI 会话的用量与费用。"
+  }
+}

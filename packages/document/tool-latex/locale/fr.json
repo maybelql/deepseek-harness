@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Outils LaTeX",
+    "description": "Compile les projets LaTeX, vérifie la chaîne d'outils et nettoie les fichiers auxiliaires."
+  }
+}

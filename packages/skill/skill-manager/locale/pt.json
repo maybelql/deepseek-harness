@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gerenciador de habilidades",
+    "description": "Lista, lê, cria, salva e exclui arquivos locais de habilidades nas raízes globais e de projeto."
+  }
+}

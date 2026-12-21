@@ -205,6 +205,7 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
     const prompt = handoff?.prompt ?? currentPrompt
 
     const binaryPath = config?.binaryPath ?? await this.resolveBinary(harnessId, ctx.signal)
+    const wireModel = await this.resolveWireModel(harnessId, ctx.selection.model, ctx.selection.reasoningEffort)
     const mcpInjection = await this.prepareMcpInjection(harnessId, ctx.session.id)
     const injectionCleanup = mcpInjection?.cleanup
     if (injectionCleanup !== undefined) this.trackInjectionCleanup(ctx.session.id, injectionCleanup)
@@ -212,7 +213,7 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
       session: ctx.session,
       turn: ctx.turn,
       harnessId,
-      model: ctx.selection.model,
+      model: wireModel,
       emitAssistantStream: (frame) => { ctx.emitAssistantStream(frame) },
       relay: new HarnessInteractionRelay({ ctx: this.options.ctx, agent: ctx.agent, signal: ctx.signal }),
       signal: ctx.signal,
@@ -223,7 +224,7 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
       runtime = await adapter.openSession({
         cwd,
         permissionMode,
-        model: ctx.selection.model,
+        model: wireModel,
         ...(ctx.selection.reasoningEffort === undefined ? {} : { reasoningEffort: ctx.selection.reasoningEffort }),
         ...(binaryPath === undefined || binaryPath === '' ? {} : { binaryPath }),
         ...(config?.env === undefined ? {} : { env: config.env }),
@@ -260,7 +261,7 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
     try {
       const result = await runtime.runTurn({
         prompt,
-        model: ctx.selection.model,
+        model: wireModel,
         ...(ctx.selection.reasoningEffort === undefined ? {} : { reasoningEffort: ctx.selection.reasoningEffort }),
         signal: ctx.signal,
         emit: (event) => { bridge.push(event) },
@@ -430,6 +431,32 @@ export class ExternalHarnessDriver implements AgentTurnDriver {
       await cleanup()
     } catch (error: unknown) {
       this.options.ctx.logger.warn(`harness-driver: MCP injection cleanup failed: ${String(error)}`)
+    }
+  }
+
+  /** Resolve a collapsed base model + reasoning effort back to the harness wire model id when mapped. */
+  private async resolveWireModel(
+    harnessId: string,
+    model: string,
+    reasoningEffort: string | undefined,
+  ): Promise<string> {
+    if (model === '@default') return model
+    const harnesses = this.options.ctx.get('harnesses')
+    if (harnesses === undefined) return model
+    try {
+      const descriptors = await harnesses.list()
+      const descriptor = descriptors.find(item => String(item.id) === harnessId)
+      const entry = descriptor?.models.find(candidate => candidate.id === model)
+      const map = entry?.effortModelIds
+      if (map === undefined) return model
+      const key = reasoningEffort?.toLowerCase()
+      if (key !== undefined && map[key] !== undefined) return map[key]
+      const fallbackKey = entry?.defaultEffort?.toLowerCase()
+      if (fallbackKey !== undefined && map[fallbackKey] !== undefined) return map[fallbackKey]
+      const first = Object.values(map)[0]
+      return first ?? model
+    } catch {
+      return model
     }
   }
 

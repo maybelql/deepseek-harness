@@ -43,9 +43,9 @@ const waitServerResponse = (method, params) => {
   return deferred.promise
 }
 
-const finishPrompt = (frame, stopReason) => {
+const finishPrompt = (frame, stopReason, extra = {}) => {
   log({ kind: 'prompt-reply', stopReason })
-  reply(frame, { stopReason })
+  reply(frame, { stopReason, ...extra })
   if (pendingPrompt?.id === frame.id) pendingPrompt = null
 }
 
@@ -89,6 +89,13 @@ const handlePrompt = async (frame) => {
       ],
     })
     log({ kind: 'permission-response', result: response.result })
+  }
+  if (process.env.FAKE_AGY_USAGE === '1') {
+    sendUpdate({ sessionUpdate: 'usage_update', used: 4200, size: 1000000 })
+    finishPrompt(frame, 'end_turn', {
+      usage: { inputTokens: 4000, cachedReadTokens: 3000, outputTokens: 300, thoughtTokens: 90, totalTokens: 4300 },
+    })
+    return
   }
   finishPrompt(frame, 'end_turn')
 }

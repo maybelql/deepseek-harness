@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import { HarnessCliError, HarnessCliRpcError } from '../cli.ts'
-import type { HarnessBinarySource, HarnessCliRunOptions, HarnessProbeEnvironment } from '../types.ts'
+import type { HarnessBinarySource, HarnessCliRunOptions, HarnessModelInfo, HarnessProbeEnvironment } from '../types.ts'
 
 /** The first semantic version in a CLI's output, pre-release suffix included. */
 const VERSION_PATTERN = /\d+\.\d+\.\d+(?:[-.][0-9A-Za-z.]+)?/u
@@ -116,6 +116,109 @@ export function failureMessage(error: unknown): string {
 /** Whether a value is a string. */
 export function isString(value: unknown): value is string {
   return typeof value === 'string'
+}
+
+const EFFORT_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+const EFFORT_ORDER_INDEX = new Map<string, number>(EFFORT_ORDER.map((level, index) => [level, index]))
+const DISPLAY_EFFORT_SUFFIX_RE = /^(.+?)\s*\((minimal|low|medium|high|xhigh|max)\)\s*$/iu
+const ID_EFFORT_SUFFIX_RE = /^(.+?)[-_](minimal|low|medium|high|xhigh|max)$/iu
+
+interface EffortVariantMatch {
+  readonly baseId: string
+  readonly baseDisplayName: string
+  readonly effort: string
+  readonly model: HarnessModelInfo
+}
+
+function matchEffortVariant(model: HarnessModelInfo): EffortVariantMatch | undefined {
+  if (model.effortLevels !== undefined && model.effortLevels.length > 0) return undefined
+  const displayMatch = DISPLAY_EFFORT_SUFFIX_RE.exec(model.displayName.trim())
+  if (displayMatch === null) return undefined
+  const baseDisplayName = (displayMatch[1] as string).trim()
+  const effort = (displayMatch[2] as string).toLowerCase()
+  const idMatch = ID_EFFORT_SUFFIX_RE.exec(model.id.trim())
+  const baseId = idMatch !== null && (idMatch[2] as string).toLowerCase() === effort
+    ? (idMatch[1] as string)
+    : baseDisplayName.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-+|-+$/gu, '')
+  if (baseId === '' || baseDisplayName === '') return undefined
+  return { baseId, baseDisplayName, effort, model }
+}
+
+function sortEfforts(efforts: readonly string[]): string[] {
+  return [...efforts].sort((a, b) => (EFFORT_ORDER_INDEX.get(a) ?? 99) - (EFFORT_ORDER_INDEX.get(b) ?? 99))
+}
+
+function pickDefaultEffort(efforts: readonly string[]): string | undefined {
+  if (efforts.includes('medium')) return 'medium'
+  if (efforts.includes('high')) return 'high'
+  return efforts[0]
+}
+
+/**
+ * Collapse duplicate harness model entries that differ only by a reasoning-effort
+ * suffix (for example `Gemini Neon (Low/Medium/High/XHigh)` with ids
+ * `gemini-4-neon-low/...`) into one base model carrying `effortLevels`,
+ * `defaultEffort`, and `effortModelIds` for wire-level resolution.
+ *
+ * Non-effort parenthetical suffixes (such as `Orchestrator (Neon)` or
+ * `Orchestrator (Carbon)`) and singletons without sibling effort variants stay untouched.
+ * @param models - raw model list returned by a harness probe.
+ * @returns deduplicated model list in first-appearance order.
+ */
+export function collapseEffortVariantModels(models: readonly HarnessModelInfo[]): readonly HarnessModelInfo[] {
+  const groups = new Map<string, EffortVariantMatch[]>()
+  const parsed: Array<{ readonly model: HarnessModelInfo; readonly match: EffortVariantMatch | undefined }> = []
+  for (const model of models) {
+    const match = matchEffortVariant(model)
+    parsed.push({ model, match })
+    if (match === undefined) continue
+    const key = `${match.baseId}\u0000${match.baseDisplayName.toLowerCase()}`
+    const bucket = groups.get(key)
+    if (bucket === undefined) groups.set(key, [match])
+    else bucket.push(match)
+  }
+
+  const emitted = new Set<string>()
+  const result: HarnessModelInfo[] = []
+  for (const { model, match } of parsed) {
+    if (match === undefined) {
+      result.push(model)
+      continue
+    }
+    const key = `${match.baseId}\u0000${match.baseDisplayName.toLowerCase()}`
+    const bucket = groups.get(key)
+    if (bucket === undefined || bucket.length < 2) {
+      result.push(model)
+      continue
+    }
+    if (emitted.has(key)) continue
+    emitted.add(key)
+
+    const effortModelIds: Record<string, string> = {}
+    let isDefault = false
+    let contextWindow: number | undefined
+    for (const variant of bucket) {
+      if (effortModelIds[variant.effort] === undefined) {
+        effortModelIds[variant.effort] = variant.model.id
+      }
+      if (variant.model.isDefault === true) isDefault = true
+      if (contextWindow === undefined && variant.model.contextWindow !== undefined) {
+        contextWindow = variant.model.contextWindow
+      }
+    }
+    const effortLevels = sortEfforts(Object.keys(effortModelIds))
+    const defaultEffort = pickDefaultEffort(effortLevels)
+    result.push({
+      id: match.baseId,
+      displayName: match.baseDisplayName,
+      ...(isDefault ? { isDefault: true } : {}),
+      effortLevels,
+      ...(defaultEffort === undefined ? {} : { defaultEffort }),
+      effortModelIds,
+      ...(contextWindow === undefined ? {} : { contextWindow }),
+    })
+  }
+  return result
 }
 
 /**

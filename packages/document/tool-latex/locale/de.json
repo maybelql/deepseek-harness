@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX-Werkzeuge",
+    "description": "Kompiliert LaTeX-Projekte, prüft die Toolchain und bereinigt Hilfsdateien."
+  }
+}

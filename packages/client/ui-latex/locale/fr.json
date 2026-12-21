@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Espace LaTeX",
+    "description": "Édite les sources LaTeX, configure les chemins, compile en PDF et affiche les diagnostics."
+  }
+}

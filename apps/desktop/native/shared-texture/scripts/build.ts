@@ -80,10 +80,14 @@ buildAddon('shared-texture-ingress', 'dsh_shared_texture_ingress', ['ingress.cc'
   { darwin: ['-lbsm'], win32: ['bcrypt.lib', 'dxgi.lib'] })
 
 const receiver = resolve(root, '../../../../packages/experimental/frame-forwarding/native')
-const header = readFileSync(join(receiver, 'transport.h'), 'utf8')
-const protocolVersion = Number(/DSH_FRAME_FORWARDING_PROTOCOL_VERSION (\d+)/u.exec(header)?.[1])
-if (!Number.isInteger(protocolVersion)) throw new Error('Missing frame-forwarding protocol version in transport.h')
-buildAddon('frame-forwarding', 'dsh_frame_forwarding', ['receiver.cc', 'transport.cc', 'desktop-bridge.cc'].map(file => join(receiver, file)),
-  { darwin: ['-lbsm'], win32: ['d3d11.lib', 'dxgi.lib', 'advapi32.lib', 'bcrypt.lib'] },
-  { protocolVersion, capabilities: ['transferable-tx', 'producer-local-handles'] }, ['/D_WIN32_WINNT=0x0602'])
-copyFileSync(join(receiver, 'LICENSE'), join(output, 'frame-forwarding.LICENSE'))
+if (!existsSync(receiver)) {
+  console.warn(`shared-texture: skipping frame-forwarding addon; receiver sources are absent at ${receiver}`)
+} else {
+  const header = readFileSync(join(receiver, 'transport.h'), 'utf8')
+  const protocolVersion = Number(/DSH_FRAME_FORWARDING_PROTOCOL_VERSION (\d+)/u.exec(header)?.[1])
+  if (!Number.isInteger(protocolVersion)) throw new Error('Missing frame-forwarding protocol version in transport.h')
+  buildAddon('frame-forwarding', 'dsh_frame_forwarding', ['receiver.cc', 'transport.cc', 'desktop-bridge.cc'].map(file => join(receiver, file)),
+    { darwin: ['-lbsm'], win32: ['d3d11.lib', 'dxgi.lib', 'advapi32.lib', 'bcrypt.lib'] },
+    { protocolVersion, capabilities: ['transferable-tx', 'producer-local-handles'] }, ['/D_WIN32_WINNT=0x0602'])
+  copyFileSync(join(receiver, 'LICENSE'), join(output, 'frame-forwarding.LICENSE'))
+}

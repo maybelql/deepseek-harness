@@ -18,6 +18,7 @@ import { formatTokensPerSecond } from './message-chrome.ts'
 import { assistantStepReading } from '../contract/turn-metrics.ts'
 import { formatCacheHitPercent, formatExactTokens, formatTokens } from './token-format.ts'
 import { useStatDialog } from './stat-dialog.ts'
+import { DEFAULT_CHAT_PRICING, formatChatCost, priceChatTokens, type ChatPricingSnapshot } from './usage-pricing.ts'
 import css from './StatsPills.module.css'
 import dialogCss from './stat-dialog.module.css'
 
@@ -127,6 +128,10 @@ export interface StatPillProps extends InjectFace<PerformanceUsageInjected> {
   useProjection: UseProjection
   /** The owning dock's locale seat. */
   t: Translate
+  /** Optional pricing snapshot selector for estimating session cost and cache savings. */
+  usePricing?: SnapshotSelectorHook<ChatPricingSnapshot>
+  /** Optional callback to open the global Usage & Cost dashboard panel. */
+  openUsageDashboard?: () => void
 }
 
 /** Dock entry id carried as `data-composer-stat` on each pill. */
@@ -198,9 +203,10 @@ function PlainPill({ stat, icon, label, text }: PillContent) {
  * state; useStatDialog closes it on Escape or an outside pointerdown or click,
  * so at most one dialog is open across the dock.
  */
-function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {
+function DialogPill({ stat, icon, label, text, title, titleValue, footerAction, children }: PillContent & {
   title: string
   titleValue?: string
+  footerAction?: { readonly label: string; readonly onClick: () => void }
   children: ReactNode
 }) {
   const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
@@ -237,6 +243,22 @@ function DialogPill({ stat, icon, label, text, title, titleValue, children }: Pi
           </div>
           <div className={dialogCss.titleRule} aria-hidden />
           {children}
+          {footerAction !== undefined && (
+            <>
+              <div className={dialogCss.footerRule} aria-hidden />
+              <button
+                type="button"
+                className={dialogCss.footerLink}
+                onClick={() => {
+                  setOpen(false)
+                  footerAction.onClick()
+                }}
+              >
+                <span>{footerAction.label}</span>
+                <span aria-hidden>→</span>
+              </button>
+            </>
+          )}
         </div>,
         document.body,
       )}
@@ -293,10 +315,27 @@ export const ActivityPill = memo(function ActivityPill({ useChat, useProjection,
   )
 })
 
+/** Find the latest known model id from the loaded turn-tail routes in this Chat snapshot. */
+function latestSessionModel(snapshot: ChatSnapshot): string | undefined {
+  for (let index = snapshot.timeline.turnOrder.length - 1; index >= 0; index -= 1) {
+    const turnNumber = snapshot.timeline.turnOrder[index]
+    if (turnNumber === undefined) continue
+    const turn = snapshot.timeline.turns.get(turnNumber)
+    const routes = turn?.data.get('turn-tail')?.tokenUsage?.routes
+    const model = routes?.at(-1)?.model
+    if (model !== undefined && model !== '') return model
+  }
+  return undefined
+}
+
 /** Whole-log token total and cache hit; Compact keeps only the cache hit. */
-export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t }: StatPillProps) {
+export const UsagePill = memo(function UsagePill({
+  useChat, useProjection, usePerformanceUsage, usePricing, openUsageDashboard, t,
+}: StatPillProps) {
   const mode = usePerformanceUsage(value => value)
   const usage = useProjection('tokenUsage')
+  const model = useChat(latestSessionModel)
+  const pricing = usePricing?.(snapshot => snapshot) ?? DEFAULT_CHAT_PRICING
   // Gated on actual token activity: a session whose steps all settled without
   // billing (e.g. every request failed) shows no usage pill.
   if (usage === undefined || (billedInputTokens(usage) === 0 && usage.outputTokens === 0)) return null
@@ -309,6 +348,7 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
   // Same aggregate as the Turn pill's totalTokens: every prompt-side billing bucket plus output.
   const total = billedInputTokens(usage) + usage.outputTokens
   const totalText = t('message.turnUsage.count', { count: formatTokens(total, t) })
+  const cost = priceChatTokens(model, usage, pricing)
   return (
     <DialogPill
       stat="usage"
@@ -316,6 +356,9 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
       {...reading(totalText, cacheHitText)}
       title={t('stats.dialog.usageTitle')}
       titleValue={exactCount(total, t)}
+      {...(openUsageDashboard === undefined
+        ? {}
+        : { footerAction: { label: t('stats.dialog.openDashboard'), onClick: openUsageDashboard } })}
     >
       {/* jscpd:ignore-start -- the session-total bucket rows deliberately mirror
           TurnUsagePanel's per-turn dl: same skin, different data contract (the
@@ -341,6 +384,18 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
         )}
         <dt>{t('message.turnUsage.output')}</dt>
         <dd>{exactCount(usage.outputTokens, t)}</dd>
+        {cost !== null && (
+          <>
+            <dt>{t('message.turnUsage.cost')}</dt>
+            <dd>{formatChatCost(cost.totalCostUsd, pricing)}</dd>
+          </>
+        )}
+        {cost !== null && cost.cacheSavingsUsd > 0 && (
+          <>
+            <dt>{t('message.turnUsage.cacheSaved')}</dt>
+            <dd className={dialogCss.savings}>{`-${formatChatCost(cost.cacheSavingsUsd, pricing)}`}</dd>
+          </>
+        )}
       </dl>
       {/* jscpd:ignore-end */}
     </DialogPill>

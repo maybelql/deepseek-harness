@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { compactionRows } from './compaction-preview.ts'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { PerformanceUsageMode } from '../../chat-settings.ts'
+import type { ChatPricingSnapshot } from './usage-pricing.ts'
 import { NS } from '../locale.ts'
 import { AssistantNodeView, type AssistantNodeInjected } from './AssistantNodeView.tsx'
 import { sessionFilePath } from '../file-path.ts'
@@ -25,6 +26,7 @@ import { TurnTriggerNodeView } from './TurnTriggerNodeView.tsx'
 export function registerChatNodeRenderers(
   ctx: Context,
   performanceUsage: ObservableSnapshot<PerformanceUsageMode>,
+  pricing?: ObservableSnapshot<ChatPricingSnapshot>,
 ): void {
   const injectCompaction = compactionRows(ctx)
   ctx.effect(() => ctx.slots.registerFactory({
@@ -93,7 +95,7 @@ export function registerChatNodeRenderers(
     name: 'conversation.chat.node',
     key: 'turn-tail',
     locale: NS,
-    inject: () => ({ hooks: { performanceUsage } }),
+    inject: () => ({ hooks: { performanceUsage, ...(pricing === undefined ? {} : { pricing }) } }),
     children: {
       'conversation.chat.turnTail': { kind: 'list', scope: 'session' },
       'conversation.chat.assistant-actions': { kind: 'list', scope: 'session' },

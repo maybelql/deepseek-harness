@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX-Engine",
+    "description": "Erkennt lokale TeX-Toolchains, kompiliert LaTeX zu PDF und wertet Diagnosen aus."
+  }
+}

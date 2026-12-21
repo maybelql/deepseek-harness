@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX 工作台",
+    "description": "编辑 LaTeX 源码、配置工具链与项目路径、编译生成 PDF 并查看错误诊断。"
+  }
+}

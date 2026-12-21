@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Motor LaTeX",
+    "description": "Detecta ferramentas TeX locais, compila LaTeX para PDF e analisa diagnósticos."
+  }
+}

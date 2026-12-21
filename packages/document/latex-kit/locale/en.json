@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX engine",
+    "description": "Detect local TeX toolchains, compile LaTeX projects to PDF, parse diagnostics, and manage build artifacts."
+  }
+}

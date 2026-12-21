@@ -123,7 +123,7 @@ function makeHost() {
       : <>{children}</>,
   }
   const scopeRevision = observable(0)
-  let activeScopeAdapter = sessionAdapter
+  let activeScopeAdapter: SlotScopeAdapter | undefined = sessionAdapter
 
   const bump = (key: string) => {
     versions.set(key, (versions.get(key) ?? 0) + 1)
@@ -242,10 +242,11 @@ function makeHost() {
       if (source === undefined) throw new Error(`unknown test session: ${id}`)
       source.set(snapshot)
     },
-    replaceScope: (adapter: SlotScopeAdapter) => {
+    replaceScope: (adapter: SlotScopeAdapter | undefined) => {
       activeScopeAdapter = adapter
       scopeRevision.set(scopeRevision.getSnapshot() + 1)
     },
+    sessionAdapter,
   }
 }
 
@@ -321,6 +322,42 @@ describe('root outlet', () => {
     h.add('root', { component: ({ tag }: { tag?: string }) => <b>{tag}</b> })
     const view = render(<>{createSlotRenderer().renderRoot(h.host, { tag: 'OWNER' })}</>)
     expect(view.container.textContent).toBe('OWNER')
+  })
+
+  it('suspends cleanly and restores when root is temporarily unregistered after mount', () => {
+    const h = makeHost()
+    const dispose = h.add('root', { component: () => <b>shell-v1</b> })
+    const renderer = createSlotRenderer()
+    const view = render(<>{renderer.renderRoot(h.host, {})}</>)
+    expect(view.container.textContent).toBe('shell-v1')
+
+    act(() => { dispose() })
+    expect(view.container.textContent).toBe('')
+
+    act(() => { h.add('root', { component: () => <b>shell-v2</b> }) })
+    expect(view.container.textContent).toBe('shell-v2')
+  })
+
+  it('suspends cleanly and restores when a scope adapter is temporarily uninstalled after mount', () => {
+    const h = makeHost()
+    h.add('root', { component: () => <b>shell-live</b> })
+    const renderer = createSlotRenderer()
+    const view = render(<>{renderer.renderRoot(h.host, {})}</>)
+    expect(view.container.textContent).toBe('shell-live')
+
+    act(() => { h.replaceScope(undefined) })
+    expect(view.container.textContent).toBe('')
+
+    act(() => { h.replaceScope(h.sessionAdapter) })
+    expect(view.container.textContent).toBe('shell-live')
+
+    const missing = makeHost()
+    missing.add('root', { component: () => <b>never</b> })
+    missing.replaceScope(undefined)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() => render(<>{createSlotRenderer().renderRoot(missing.host, {})}</>))
+      .toThrow(/without an installed adapter/)
+    spy.mockRestore()
   })
 })
 

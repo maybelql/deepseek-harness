@@ -15,6 +15,15 @@ import type {
   ModelReasoning,
 } from './types.ts'
 
+const HARNESS_EFFORT_LABELS: Readonly<Record<string, string>> = {
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'XHigh',
+  max: 'Max',
+}
+
 /**
  * Map one registered harness descriptor to a model provider group.
  * @param descriptor - Harness descriptor returned by the registry.
@@ -30,7 +39,12 @@ function harnessModelGroup(descriptor: HarnessDescriptor): ModelProviderGroup | 
       id: model.id,
       name: model.displayName,
       ...(model.effortLevels !== undefined && model.effortLevels.length > 0
-        ? { reasoning: { efforts: model.effortLevels.map(id => ({ id, name: id })) } }
+        ? {
+            reasoning: {
+              efforts: model.effortLevels.map(id => ({ id, name: HARNESS_EFFORT_LABELS[id.toLowerCase()] ?? id })),
+              ...(model.defaultEffort === undefined ? {} : { defaultEffort: model.defaultEffort }),
+            },
+          }
         : {}),
     })
   }

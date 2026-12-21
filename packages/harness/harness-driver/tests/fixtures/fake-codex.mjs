@@ -104,6 +104,16 @@ const runTurn = async (turnId) => {
     return
   }
   notify('item/completed', { threadId, turnId, item: { type: 'agentMessage', id: 'msg-1', text: 'Hello from Codex' } })
+  if (process.env.FAKE_CODEX_USAGE === '1') {
+    const step1 = { inputTokens: 2000, cachedInputTokens: 1500, outputTokens: 200, reasoningOutputTokens: 60, totalTokens: 2200 }
+    const step2Total = { inputTokens: 3200, cachedInputTokens: 2500, outputTokens: 350, reasoningOutputTokens: 110, totalTokens: 3550 }
+    const step2Last = { inputTokens: 1200, cachedInputTokens: 1000, outputTokens: 150, reasoningOutputTokens: 50, totalTokens: 1350 }
+    notify('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total: step1, last: step1, modelContextWindow: 200000 } })
+    // Duplicate identical total must be ignored.
+    notify('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total: step1, last: step1, modelContextWindow: 200000 } })
+    // Incremental second step must emit only the delta.
+    notify('thread/tokenUsage/updated', { threadId, turnId, tokenUsage: { total: step2Total, last: step2Last, modelContextWindow: 200000 } })
+  }
   completeTurn({ turnId }, 'completed')
 }
 

@@ -196,3 +196,17 @@ it('injects the scoped ACP MCP server into session/new and session/resume, clean
   expect(log.find(row => row['kind'] === 'session/resume')?.['params']).toMatchObject({ mcpServers: [server] })
   expect(cleaned).toBe(2)
 })
+
+it('emits context-window from usage_update and disjoint usage from session/prompt reply', async () => {
+  const fixture = await mountAdapterFixture('agy', 'fake-agy.mjs')
+  const adapter = createAntigravityAdapter(adapterDependencies(fixture, { FAKE_AGY_USAGE: '1' }))
+  const session = await adapter.openSession(openOptions())
+  const events: ExternalHarnessEvent[] = []
+  await session.runTurn({ prompt: 'usage', model: '@default', signal: new AbortController().signal, emit: (event) => { events.push(event) } })
+  await session.dispose()
+  expect(events).toContainEqual({ type: 'context-window', contextWindow: 1000000, usedTokens: 4200 })
+  expect(events).toContainEqual({
+    type: 'usage',
+    usage: { inputTokens: 1000, cacheReadTokens: 3000, outputTokens: 300, reasoningTokens: 90, totalTokens: 4300 },
+  })
+})

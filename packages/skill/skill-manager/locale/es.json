@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Gestor de habilidades",
+    "description": "Enumera, lee, crea, guarda y elimina archivos locales de habilidades en las raíces globales y de proyecto."
+  }
+}

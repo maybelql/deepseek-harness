@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Skill manager",
+    "description": "List, read, create, save, and delete local skill files from global and project skill roots."
+  }
+}

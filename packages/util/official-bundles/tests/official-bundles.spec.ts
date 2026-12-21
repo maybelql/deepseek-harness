@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONNECTOR_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
-  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES,
+  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES, RETIRED_BUNDLES,
 } from '../src/index.ts'
 
 describe('Official catalogs', () => {
@@ -27,12 +27,13 @@ describe('Official catalogs', () => {
   })
 })
 
-describe('Optional Office bundle', () => {
-  it('ships disabled by default and appears in More with the Experimental badge', () => {
+describe('Retired experimental Office bundle', () => {
+  it('is removed from the available catalogs so existing profiles drop it cleanly', () => {
     const office = '@deepseek-ai/dsh-office-frame-forwarding-bundle'
-    expect(OPTIONAL_BUNDLES).toContain(office)
-    expect(MORE_BUNDLES).toContain(office)
-    expect(EXPERIMENTAL_BUNDLES.has(office)).toBe(true)
+    expect(RETIRED_BUNDLES.has(office)).toBe(true)
+    expect(OPTIONAL_BUNDLES).not.toContain(office)
+    expect(MORE_BUNDLES).not.toContain(office)
+    expect(EXPERIMENTAL_BUNDLES.has(office)).toBe(false)
     expect(HIDDEN_BUNDLES.has(office)).toBe(false)
     for (const template of Object.values(PROFILE_TEMPLATES)) {
       expect(template.bundles).not.toContain(office)

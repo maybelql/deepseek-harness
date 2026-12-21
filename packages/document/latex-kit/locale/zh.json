@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "LaTeX 引擎",
+    "description": "自动探测本地 TeX 工具链、编译 LaTeX 生成 PDF、解析报错日志并管理项目与构建产物。"
+  }
+}

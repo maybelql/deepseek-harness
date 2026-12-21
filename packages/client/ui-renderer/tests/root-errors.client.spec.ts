@@ -52,11 +52,14 @@ describe('RootErrorCapture', () => {
   it('reports errors outside an operation through reportError', () => {
     const reportError = vi.fn()
     vi.stubGlobal('reportError', reportError)
-    const capture = new RootErrorCapture()
+    const onLateError = vi.fn()
+    const capture = new RootErrorCapture(onLateError)
     const late = new Error('later update failed')
     capture.run(() => undefined)
+    expect(onLateError).not.toHaveBeenCalled()
     capture.options.onUncaughtError(late)
     expect(reportError).toHaveBeenCalledWith(late)
+    expect(onLateError).toHaveBeenCalledWith(late)
   })
 
   it('returns reports to the enclosing operation after a nested one', () => {

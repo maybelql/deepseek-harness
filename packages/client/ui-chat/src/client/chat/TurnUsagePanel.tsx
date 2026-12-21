@@ -6,6 +6,7 @@ import type { TurnTokenUsage } from '../contract/chat-nodes.ts'
 import type { ChatViewSlotProps } from '../contract/slots.ts'
 import { formatCacheHitPercent, formatExactTokens, formatTokens } from './token-format.ts'
 import { useStatDialog } from './stat-dialog.ts'
+import { DEFAULT_CHAT_PRICING, formatChatCost, priceChatTokens, type ChatPricingSnapshot } from './usage-pricing.ts'
 import css from './TurnUsagePanel.module.css'
 import dialogCss from './stat-dialog.module.css'
 
@@ -13,6 +14,8 @@ export interface TurnUsagePanelProps {
   usage: TurnTokenUsage
   /** The owning view's locale seat, passed down as a plain prop. */
   t: ChatViewSlotProps['t']
+  /** Active pricing settings used to estimate cost and cache savings. */
+  pricing?: ChatPricingSnapshot
 }
 
 function formatCompactCount(value: number, t: ChatViewSlotProps['t']): string {
@@ -28,7 +31,7 @@ function formatExactCount(value: number, t: ChatViewSlotProps['t']): string {
  * @param props - Turn usage buckets and locale seat.
  * @returns The trigger and, while open, its portaled dialog anchored above the trigger.
  */
-export function TurnUsagePanel({ usage, t }: TurnUsagePanelProps) {
+export function TurnUsagePanel({ usage, t, pricing = DEFAULT_CHAT_PRICING }: TurnUsagePanelProps) {
   const { open, setOpen, rootRef, panelRef, anchorName } = useStatDialog()
 
   const cacheHit = usage.cacheReadTokens === undefined
@@ -36,6 +39,18 @@ export function TurnUsagePanel({ usage, t }: TurnUsagePanelProps) {
     : formatCacheHitPercent(usage.cacheReadTokens, usage.totalTokens - usage.outputTokens, 1)
   const total = formatCompactCount(usage.totalTokens, t)
   const routes = usage.routes?.map(route => `${route.provider}/${route.model}`).join(', ') ?? ''
+  const primaryModel = usage.routes?.[0]?.model
+  const cost = priceChatTokens(
+    primaryModel,
+    {
+      uncachedInputTokens: usage.uncachedInputTokens,
+      cacheReadTokens: usage.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+      outputTokens: usage.outputTokens,
+      ...(usage.reasoningTokens === undefined ? {} : { reasoningTokens: usage.reasoningTokens }),
+    },
+    pricing,
+  )
 
   return (
     <span ref={rootRef} style={{ anchorName }} className={css.root}>
@@ -101,6 +116,18 @@ export function TurnUsagePanel({ usage, t }: TurnUsagePanelProps) {
                 </span>
               )}
             </dd>
+            {cost !== null && (
+              <>
+                <dt>{t('message.turnUsage.cost')}</dt>
+                <dd>{formatChatCost(cost.totalCostUsd, pricing)}</dd>
+              </>
+            )}
+            {cost !== null && cost.cacheSavingsUsd > 0 && (
+              <>
+                <dt>{t('message.turnUsage.cacheSaved')}</dt>
+                <dd className={dialogCss.savings}>{`-${formatChatCost(cost.cacheSavingsUsd, pricing)}`}</dd>
+              </>
+            )}
           </dl>
         </div>,
         document.body,

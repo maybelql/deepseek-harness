@@ -300,6 +300,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       webSecurity: true,
       webviewTag: primary,
       devTools: true,
+      ...(primary ? { backgroundThrottling: false } : {}),
     },
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -522,10 +523,16 @@ async function main(): Promise<void> {
   }
   const textures = createDesktopSharedTextures(app.getAppPath(), () => mainWindow)
   app.on('child-process-gone', (_event, details) => {
-    // A new GPU process can composite on another adapter.
-    if (details.type === 'GPU') void textures.reset({ gpuProcessGone: true }).catch((error: unknown) => {
-      console.error('Shared textures could not reset after GPU exit', error)
-    })
+    // A new GPU process can composite on another adapter; invalidate the main
+    // window afterward so Windows repaints instead of keeping a blank surface.
+    if (details.type === 'GPU') {
+      void textures.reset({ gpuProcessGone: true }).catch((error: unknown) => {
+        console.error('Shared textures could not reset after GPU exit', error)
+      })
+      if (mainWindow !== undefined && !mainWindow.isDestroyed()) {
+        (mainWindow.webContents as { invalidate?: () => void }).invalidate?.()
+      }
+    }
   })
   let navigation: { window: BrowserWindow; url: string; promise: Promise<void> } | undefined
   const navigateMain = (url: string): Promise<void> => {
@@ -1234,10 +1241,18 @@ async function main(): Promise<void> {
     if (!quitting) void mandatoryPolicy?.check('foreground-or-resume').catch((error: unknown) => { console.error(error) })
     if (!quitting) void updateSchedule.check().catch((error: unknown) => { console.error(error) })
   }
-  powerMonitor.on('resume', automaticCheck)
+  const onSystemResume = (): void => {
+    automaticCheck()
+    if (mainWindow !== undefined && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+      (mainWindow.webContents as { invalidate?: () => void }).invalidate?.()
+    }
+  }
+  powerMonitor.on('resume', onSystemResume)
+  powerMonitor.on('unlock-screen', onSystemResume)
   app.on('will-quit', () => {
     updateSchedule.dispose()
-    powerMonitor.off('resume', automaticCheck)
+    powerMonitor.off('resume', onSystemResume)
+    powerMonitor.off('unlock-screen', onSystemResume)
     updates.dispose()
   })
 

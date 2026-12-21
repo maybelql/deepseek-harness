@@ -5,6 +5,7 @@
  * @module
  */
 
+import type { TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { HarnessCliSession } from '@deepseek-ai/dsh-harness-registry'
 import type { HarnessPermissionMode } from '@deepseek-ai/dsh-harness-registry'
 import type {
@@ -35,6 +36,51 @@ const APPROVAL_OPTIONS: readonly HarnessApprovalOption[] = [
   { optionId: 'acceptForSession', label: 'Allow for this session', kind: 'allow_always' },
   { optionId: 'decline', label: 'Deny', kind: 'reject_once' },
 ]
+
+/** Cumulative raw counters from Codex `thread/tokenUsage/updated`. */
+interface CodexRawTokenCounters {
+  readonly inputTokens: number
+  readonly cachedInputTokens: number
+  readonly outputTokens: number
+  readonly reasoningOutputTokens: number
+}
+
+/** Read a non-negative integer counter from a Codex usage record. */
+function codexCount(record: Record<string, unknown> | undefined, ...keys: readonly string[]): number {
+  if (record === undefined) return 0
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.trunc(value)
+  }
+  return 0
+}
+
+/** Extract raw Codex token counters from a `total` or `last` usage object. */
+function parseCodexCounters(record: Record<string, unknown> | undefined): CodexRawTokenCounters | undefined {
+  if (record === undefined) return undefined
+  const inputTokens = codexCount(record, 'inputTokens', 'input_tokens')
+  const cachedInputTokens = codexCount(record, 'cachedInputTokens', 'cached_input_tokens')
+  const outputTokens = codexCount(record, 'outputTokens', 'output_tokens')
+  const reasoningOutputTokens = codexCount(record, 'reasoningOutputTokens', 'reasoning_output_tokens')
+  if (inputTokens === 0 && cachedInputTokens === 0 && outputTokens === 0 && reasoningOutputTokens === 0) return undefined
+  return { inputTokens, cachedInputTokens, outputTokens, reasoningOutputTokens }
+}
+
+/** Convert OpenAI/Codex inclusive input counters into disjoint {@link TokenUsage} buckets. */
+function codexCountersToUsage(counters: CodexRawTokenCounters): TokenUsage | undefined {
+  const cacheReadTokens = Math.min(counters.cachedInputTokens, counters.inputTokens)
+  const uncachedInput = Math.max(0, counters.inputTokens - cacheReadTokens)
+  const outputTokens = counters.outputTokens
+  const totalTokens = uncachedInput + cacheReadTokens + outputTokens
+  if (totalTokens <= 0) return undefined
+  return {
+    inputTokens: uncachedInput,
+    outputTokens,
+    totalTokens,
+    ...(cacheReadTokens > 0 ? { cacheReadTokens } : {}),
+    ...(counters.reasoningOutputTokens > 0 ? { reasoningTokens: counters.reasoningOutputTokens } : {}),
+  }
+}
 
 /** Active turn state shared by notification and server-request handlers. */
 interface CodexActiveTurn {
@@ -216,6 +262,7 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       }
 
       let nativeSessionId: string
+      let observedModel: string | undefined = modelArgument(options.model)
       try {
         const permission = codexPermissionParams(options.permissionMode)
         const model = modelArgument(options.model)
@@ -232,6 +279,8 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
             ...baseParams,
           }, { timeoutMs: deps.requestTimeoutMs }))
           const threadRecord = asRecord(answer?.['thread'])
+          const replyModel = answer?.['model'] ?? threadRecord?.['model']
+          if (typeof replyModel === 'string' && replyModel !== '') observedModel = replyModel
           const threadId = threadRecord?.['id'] ?? answer?.['threadId'] ?? options.resume.nativeSessionId
           if (typeof threadId !== 'string' || threadId === '') {
             throw new Error('Codex thread/resume returned no thread id')
@@ -243,6 +292,8 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
             experimentalRawEvents: true,
           }, { timeoutMs: deps.requestTimeoutMs }))
           const threadRecord = asRecord(answer?.['thread'])
+          const replyModel = answer?.['model'] ?? threadRecord?.['model']
+          if (typeof replyModel === 'string' && replyModel !== '') observedModel = replyModel
           const threadId = threadRecord?.['id'] ?? answer?.['threadId']
           if (typeof threadId !== 'string' || threadId === '') {
             throw new Error('Codex thread/start returned no thread id')
@@ -257,6 +308,7 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       }
 
       let activeTurn: CodexActiveTurn | undefined
+      let previousTotalCounters: CodexRawTokenCounters | undefined
 
       const sendInterrupt = (turn: CodexActiveTurn): void => {
         if (turn.cancelSent) return
@@ -289,11 +341,60 @@ export function createCodexAdapter(deps: HarnessAdapterDependencies): HarnessRun
       })
 
       session.onNotification((notification) => {
-        const turn = activeTurn
-        if (turn === undefined || turn.settled) return
         const params = asRecord(notification.params) ?? {}
         const threadId = params['threadId']
         if (typeof threadId === 'string' && threadId !== '' && threadId !== nativeSessionId) return
+        if (notification.method === 'thread/settings/updated') {
+          const nextModel = params['model']
+          if (typeof nextModel === 'string' && nextModel !== '') observedModel = nextModel
+          return
+        }
+        if (notification.method === 'thread/tokenUsage/updated') {
+          const tokenUsage = asRecord(params['tokenUsage'])
+          const total = parseCodexCounters(asRecord(tokenUsage?.['total']))
+          const last = parseCodexCounters(asRecord(tokenUsage?.['last']))
+          const contextWindow = codexCount(tokenUsage, 'modelContextWindow', 'model_context_window')
+          const turn = activeTurn
+          if (turn === undefined || turn.settled) {
+            if (total !== undefined) previousTotalCounters = total
+            return
+          }
+          if (contextWindow > 0) turn.emit({ type: 'context-window', contextWindow })
+          let deltaCounters: CodexRawTokenCounters | undefined
+          if (total !== undefined && previousTotalCounters !== undefined) {
+            const dInput = total.inputTokens - previousTotalCounters.inputTokens
+            const dCached = total.cachedInputTokens - previousTotalCounters.cachedInputTokens
+            const dOutput = total.outputTokens - previousTotalCounters.outputTokens
+            const dReasoning = total.reasoningOutputTokens - previousTotalCounters.reasoningOutputTokens
+            if (dInput >= 0 && dCached >= 0 && dOutput >= 0 && dReasoning >= 0) {
+              if (dInput > 0 || dCached > 0 || dOutput > 0 || dReasoning > 0) {
+                deltaCounters = {
+                  inputTokens: dInput,
+                  cachedInputTokens: dCached,
+                  outputTokens: dOutput,
+                  reasoningOutputTokens: dReasoning,
+                }
+              }
+            } else if (last !== undefined) {
+              deltaCounters = last
+            }
+            previousTotalCounters = total
+          } else {
+            deltaCounters = last ?? total
+            if (total !== undefined) previousTotalCounters = total
+          }
+          const usage = deltaCounters === undefined ? undefined : codexCountersToUsage(deltaCounters)
+          if (usage !== undefined) {
+            turn.emit({
+              type: 'usage',
+              usage,
+              ...(observedModel === undefined ? {} : { model: observedModel }),
+            })
+          }
+          return
+        }
+        const turn = activeTurn
+        if (turn === undefined || turn.settled) return
         switch (notification.method) {
           case 'turn/started': {
             const turnRecord = asRecord(params['turn'])

@@ -1649,17 +1649,23 @@ function renderChainResult(
 /** Root outlet: the shell's single ctx-level render entry — an unregistered 'root' is a boot-order failure, never a silent blank. */
 function RootOutlet({ ownerProps }: { ownerProps: object }) {
   const host = useHost()
+  const hadRootRef = useRef(false)
   useSyncExternalStore(
     fn => host.subscribe('root', fn),
     () => host.getVersion('root'),
   )
   useLocaleRevision(host.locale)
   const entry = host.entriesOfSlot('root')[0]
+  if (entry !== undefined) hadRootRef.current = true
   if (!entry) {
     // Registrations exist but every one abdicated: the shadowing collapse ran
     // dry, so the crash face replaces the tree (registered-but-broken is a
     // crash, not the boot-order assembly failure below).
     if (host.entriesOf('root').length > 0) return <div data-plugin="" data-slot-error="root" />
+    // After boot has succeeded, a transient empty 'root' during live layout
+    // reload suspends rendering until the replacement registers instead of
+    // throwing out of the React root into a permanent blank page.
+    if (hadRootRef.current) return null
     throw new SlotAssemblyError("renderSlot('root') before any 'root' registration (boot order)")
   }
   // Same anchor contract as SlotOutlet: 'root' is a slot like any other, and

@@ -174,7 +174,9 @@ export class SessionCommandController {
             ? {}
             : { reasoningEffort: brandString<ReasoningEffortId>(request.reasoningEffort) }),
         }
-        await this.ctx.llm.resolveCallConfig(selected)
+        if (!selected.provider.startsWith('harness:')) {
+          await this.ctx.llm.resolveCallConfig(selected)
+        }
         agent.model.select(selected)
         void this.ctx.agentDefaultModel.saveSelection(selected).catch((error: unknown) => {
           this.ctx.logger.warn(

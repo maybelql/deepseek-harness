@@ -5,6 +5,7 @@
  * @module
  */
 
+import type { TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { HarnessCliSession } from '@deepseek-ai/dsh-harness-registry'
 import type {
   ExternalHarnessEvent, HarnessAdapterDependencies, HarnessApprovalOption, HarnessOpenSessionOptions,
@@ -19,6 +20,42 @@ import {
 
 /** Environment entry that disables agy's background self-updater. */
 const DISABLE_AUTO_UPDATE_ENV = { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' } as const
+
+/** Read a non-negative integer count from the first matching key in a raw usage object. */
+function acpCount(record: Record<string, unknown>, ...keys: readonly string[]): number | undefined {
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.trunc(value)
+  }
+  return undefined
+}
+
+/** Parse optional ACP prompt or update `usage` payload into disjoint {@link TokenUsage}. */
+function parseAcpUsage(raw: Record<string, unknown> | undefined): TokenUsage | undefined {
+  if (raw === undefined) return undefined
+  const rawInput = acpCount(raw, 'inputTokens', 'input_tokens', 'promptTokens', 'prompt_tokens') ?? 0
+  const outputTokens = acpCount(raw, 'outputTokens', 'output_tokens', 'completionTokens', 'completion_tokens') ?? 0
+  const cacheReadTokens = acpCount(raw, 'cacheReadTokens', 'cachedReadTokens', 'cache_read_input_tokens', 'cachedTokens', 'cached_input_tokens')
+  const cacheWriteTokens = acpCount(raw, 'cacheWriteTokens', 'cachedWriteTokens', 'cache_creation_input_tokens')
+  const reasoningTokens = acpCount(raw, 'reasoningTokens', 'thoughtTokens', 'reasoning_tokens', 'thoughtsTokenCount')
+  // Gemini/ACP may report cachedReadTokens inside inputTokens when rawInput >= cacheReadTokens and totalTokens === rawInput + outputTokens.
+  const reportedTotal = acpCount(raw, 'totalTokens', 'total_tokens')
+  const cacheReadIncluded = cacheReadTokens !== undefined
+    && rawInput >= cacheReadTokens
+    && reportedTotal !== undefined
+    && reportedTotal === rawInput + outputTokens
+  const uncachedInput = cacheReadIncluded ? rawInput - cacheReadTokens : rawInput
+  const totalTokens = uncachedInput + outputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
+  if (totalTokens <= 0) return undefined
+  return {
+    inputTokens: uncachedInput,
+    outputTokens,
+    totalTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+    ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+  }
+}
 
 /** Active turn state shared by the notification and server-request handlers. */
 interface ActiveTurn {
@@ -160,6 +197,22 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
       const emitToolUpdate = (update: Record<string, unknown>): void => {
         if (activeTurn === undefined) return
         const kind = typeof update['sessionUpdate'] === 'string' ? update['sessionUpdate'] : ''
+        if (kind === 'usage_update') {
+          const size = acpCount(update, 'size', 'contextWindow', 'context_window')
+          const used = acpCount(update, 'used', 'usedTokens', 'used_tokens')
+          if (size !== undefined && size > 0) {
+            activeTurn.emit({
+              type: 'context-window',
+              contextWindow: size,
+              ...(used === undefined ? {} : { usedTokens: used }),
+            })
+          }
+          const updateUsage = parseAcpUsage(asRecord(update['usage']))
+          if (updateUsage !== undefined) {
+            activeTurn.emit({ type: 'usage', usage: updateUsage })
+          }
+          return
+        }
         if (kind === 'agent_message_chunk' || kind === 'agent_thought_chunk') {
           const text = textOfContent(update['content']) ?? (typeof update['text'] === 'string' ? update['text'] : '')
           if (text === '') return
@@ -294,6 +347,10 @@ export function createAntigravityAdapter(deps: HarnessAdapterDependencies): Harn
               prompt: [{ type: 'text', text: input.prompt }],
             }, { timeoutMs: LONG_REQUEST_TIMEOUT_MS }))
             abort.confirm()
+            const promptUsage = parseAcpUsage(asRecord(reply?.['usage']))
+            if (promptUsage !== undefined) {
+              turn.emit({ type: 'usage', usage: promptUsage })
+            }
             if (signalAborted(input.signal) || turnAborted(abort)) return { outcome: 'aborted' }
             if (reply?.['stopReason'] === 'cancelled') return { outcome: 'aborted' }
             const quota = detectQuotaExhaustion(turn.accumulatedText)

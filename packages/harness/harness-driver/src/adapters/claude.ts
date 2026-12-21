@@ -6,6 +6,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import type { TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { HarnessCliSession } from '@deepseek-ai/dsh-harness-registry'
 import type {
   ExternalHarnessEvent, HarnessAdapterDependencies, HarnessApprovalOption, HarnessOpenSessionOptions,
@@ -32,6 +33,17 @@ interface ToolUseBlock {
   inputSent: boolean
 }
 
+/** Streamed usage accumulator for one Anthropic message_start → message_delta → message_stop cycle. */
+interface ClaudeStreamMessageUsage {
+  readonly id?: string
+  readonly model?: string
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  hasAny: boolean
+}
+
 /** Active Claude turn state shared by the frame and control-request handlers. */
 interface ClaudeActiveTurn {
   readonly emit: (event: ExternalHarnessEvent) => void
@@ -41,10 +53,49 @@ interface ClaudeActiveTurn {
   accumulatedText: string
   sawPartialText: boolean
   sawPartialThinking: boolean
+  streamUsage: ClaudeStreamMessageUsage | undefined
+  emittedAnyUsage: boolean
+  readonly emittedUsageMessageIds: Set<string>
   readonly blockStates: Map<number, ToolUseBlock>
   readonly startedTools: Set<string>
   readonly emittedToolInputs: Set<string>
   finish(result: HarnessTurnResult): void
+}
+
+/** Read a non-negative integer count from a raw JSON usage field. */
+function nonNegInt(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.trunc(value) : undefined
+}
+
+/** Parse one Anthropic/Claude usage object into disjoint {@link TokenUsage} buckets. */
+function parseClaudeUsage(raw: Record<string, unknown> | undefined): TokenUsage | undefined {
+  if (raw === undefined) return undefined
+  const inputTokens = nonNegInt(raw['input_tokens']) ?? nonNegInt(raw['inputTokens']) ?? 0
+  const outputTokens = nonNegInt(raw['output_tokens']) ?? nonNegInt(raw['outputTokens']) ?? 0
+  const cacheReadTokens = nonNegInt(raw['cache_read_input_tokens']) ?? nonNegInt(raw['cacheReadInputTokens'])
+  const cacheWriteTokens = nonNegInt(raw['cache_creation_input_tokens']) ?? nonNegInt(raw['cacheCreationInputTokens'])
+  const totalTokens = inputTokens + outputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
+  if (totalTokens <= 0) return undefined
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+    ...(cacheWriteTokens === undefined ? {} : { cacheWriteTokens }),
+  }
+}
+
+/** Convert a completed stream-message accumulator into a {@link TokenUsage} record. */
+function streamUsageToTokenUsage(entry: ClaudeStreamMessageUsage): TokenUsage | undefined {
+  const totalTokens = entry.inputTokens + entry.outputTokens + entry.cacheReadTokens + entry.cacheWriteTokens
+  if (!entry.hasAny || totalTokens <= 0) return undefined
+  return {
+    inputTokens: entry.inputTokens,
+    outputTokens: entry.outputTokens,
+    totalTokens,
+    ...(entry.cacheReadTokens > 0 ? { cacheReadTokens: entry.cacheReadTokens } : {}),
+    ...(entry.cacheWriteTokens > 0 ? { cacheWriteTokens: entry.cacheWriteTokens } : {}),
+  }
 }
 
 /** Map a harness permission mode to Claude CLI permission flags. */
@@ -259,11 +310,63 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
 
       const handleStreamEvent = (turn: ClaudeActiveTurn, event: Record<string, unknown>): void => {
         switch (String(event['type'])) {
-          case 'message_start':
+          case 'message_start': {
             turn.blockStates.clear()
             turn.sawPartialText = false
             turn.sawPartialThinking = false
+            const message = asRecord(event['message'])
+            const rawUsage = asRecord(message?.['usage'])
+            const id = typeof message?.['id'] === 'string' && message['id'] !== '' ? message['id'] : undefined
+            const model = typeof message?.['model'] === 'string' && message['model'] !== '' ? message['model'] : undefined
+            const parsed = parseClaudeUsage(rawUsage)
+            turn.streamUsage = {
+              ...(id === undefined ? {} : { id }),
+              ...(model === undefined ? {} : { model }),
+              inputTokens: parsed?.inputTokens ?? 0,
+              outputTokens: parsed?.outputTokens ?? 0,
+              cacheReadTokens: parsed?.cacheReadTokens ?? 0,
+              cacheWriteTokens: parsed?.cacheWriteTokens ?? 0,
+              hasAny: parsed !== undefined,
+            }
             return
+          }
+          case 'message_delta': {
+            const rawUsage = asRecord(event['usage'])
+            if (rawUsage === undefined) return
+            const entry = turn.streamUsage ?? {
+              inputTokens: 0,
+              outputTokens: 0,
+              cacheReadTokens: 0,
+              cacheWriteTokens: 0,
+              hasAny: false,
+            }
+            const input = nonNegInt(rawUsage['input_tokens'])
+            const output = nonNegInt(rawUsage['output_tokens'])
+            const cacheRead = nonNegInt(rawUsage['cache_read_input_tokens'])
+            const cacheWrite = nonNegInt(rawUsage['cache_creation_input_tokens'])
+            if (input !== undefined) { entry.inputTokens = Math.max(entry.inputTokens, input); entry.hasAny = true }
+            if (output !== undefined) { entry.outputTokens = Math.max(entry.outputTokens, output); entry.hasAny = true }
+            if (cacheRead !== undefined) { entry.cacheReadTokens = Math.max(entry.cacheReadTokens, cacheRead); entry.hasAny = true }
+            if (cacheWrite !== undefined) { entry.cacheWriteTokens = Math.max(entry.cacheWriteTokens, cacheWrite); entry.hasAny = true }
+            turn.streamUsage = entry
+            return
+          }
+          case 'message_stop': {
+            const entry = turn.streamUsage
+            turn.streamUsage = undefined
+            if (entry === undefined) return
+            if (entry.id !== undefined && turn.emittedUsageMessageIds.has(entry.id)) return
+            const usage = streamUsageToTokenUsage(entry)
+            if (usage === undefined) return
+            if (entry.id !== undefined) turn.emittedUsageMessageIds.add(entry.id)
+            turn.emittedAnyUsage = true
+            turn.emit({
+              type: 'usage',
+              usage,
+              ...(entry.model === undefined ? {} : { model: entry.model }),
+            })
+            return
+          }
           case 'content_block_start': {
             const index = typeof event['index'] === 'number' ? event['index'] : -1
             const block = asRecord(event['content_block'])
@@ -332,6 +435,21 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
 
       const handleAssistant = (turn: ClaudeActiveTurn, record: Record<string, unknown>): void => {
         const message = asRecord(record['message'])
+        const messageId = typeof message?.['id'] === 'string' && message['id'] !== '' ? message['id'] : undefined
+        const model = typeof message?.['model'] === 'string' && message['model'] !== '' ? message['model'] : undefined
+        const usage = parseClaudeUsage(asRecord(message?.['usage']))
+        if (usage !== undefined && (messageId === undefined || !turn.emittedUsageMessageIds.has(messageId))) {
+          // If stream_event is still accumulating this same message id, wait for message_stop.
+          if (messageId === undefined || turn.streamUsage?.id !== messageId) {
+            if (messageId !== undefined) turn.emittedUsageMessageIds.add(messageId)
+            turn.emittedAnyUsage = true
+            turn.emit({
+              type: 'usage',
+              usage,
+              ...(model === undefined ? {} : { model }),
+            })
+          }
+        }
         const content = Array.isArray(message?.['content']) ? message['content'] : []
         for (const entry of content) {
           const block = asRecord(entry)
@@ -391,6 +509,34 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
 
       const handleResult = (turn: ClaudeActiveTurn, record: Record<string, unknown>): void => {
         if (turn.settled) return
+        const modelUsage = asRecord(record['modelUsage'])
+        let resultModel: string | undefined
+        if (modelUsage !== undefined) {
+          for (const [modelName, rawEntry] of Object.entries(modelUsage)) {
+            if (resultModel === undefined && modelName.trim() !== '') resultModel = modelName
+            const entry = asRecord(rawEntry)
+            const contextWindow = nonNegInt(entry?.['contextWindow'])
+            if (contextWindow !== undefined && contextWindow > 0) {
+              turn.emit({ type: 'context-window', contextWindow })
+              break
+            }
+          }
+        }
+        if (!turn.emittedAnyUsage) {
+          const fallbackUsage = parseClaudeUsage(asRecord(record['usage']))
+          const costUsd = typeof record['total_cost_usd'] === 'number' && Number.isFinite(record['total_cost_usd'])
+            ? record['total_cost_usd']
+            : undefined
+          if (fallbackUsage !== undefined) {
+            turn.emittedAnyUsage = true
+            turn.emit({
+              type: 'usage',
+              usage: fallbackUsage,
+              ...(resultModel === undefined ? {} : { model: resultModel }),
+              ...(costUsd === undefined ? {} : { costUsd }),
+            })
+          }
+        }
         if (signalAborted(turn.signal) || turnAborted(abort) || turn.cancelSent) {
           turn.finish({ outcome: 'aborted' })
           return
@@ -502,6 +648,9 @@ export function createClaudeAdapter(deps: HarnessAdapterDependencies): HarnessRu
             accumulatedText: '',
             sawPartialText: false,
             sawPartialThinking: false,
+            streamUsage: undefined,
+            emittedAnyUsage: false,
+            emittedUsageMessageIds: new Set<string>(),
             blockStates: new Map<number, ToolUseBlock>(),
             startedTools: new Set<string>(),
             emittedToolInputs: new Set<string>(),

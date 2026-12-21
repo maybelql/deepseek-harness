@@ -18,6 +18,7 @@ import type {} from '@deepseek-ai/dsh-session-projection'
 import { harnessRegistryDomain, type HarnessOverridesRecord } from './overrides.ts'
 import { harnessStateProjectionDefinition } from './projection.ts'
 import { createProbeCli } from './cli.ts'
+import { collapseEffortVariantModels } from './probes/shared.ts'
 import type {
   HarnessAuthState, HarnessConfigPatch, HarnessConnectivityResult, HarnessDescriptor, HarnessId,
   HarnessInstallState, HarnessLoginEvent, HarnessModelInfo, HarnessOverrides, HarnessProbe,
@@ -425,7 +426,8 @@ export class HarnessRegistryService extends TypertRemoteService {
     const authRun: Promise<HarnessAuthState> = this.contained(signal, errors, 'auth', unknownAuth, probe.probeAuth?.(environment, install))
     const modelsRun: Promise<readonly HarnessModelInfo[]> = this.contained(signal, errors, 'models', [], probe.listModels?.(environment, install))
     const quotaRun: Promise<HarnessQuota | undefined> = this.contained(signal, errors, 'quota', undefined, probe.readQuota?.(environment, install))
-    const [auth, models, quota] = await Promise.all([authRun, modelsRun, quotaRun])
+    const [auth, rawModels, quota] = await Promise.all([authRun, modelsRun, quotaRun])
+    const models = String(probe.id) === 'dsh' ? rawModels : collapseEffortVariantModels(rawModels)
     return {
       id: probe.id,
       order: probe.order,
