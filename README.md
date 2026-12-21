@@ -8,6 +8,22 @@ It is built on an **everything-is-a-plugin** architecture and powered by [Cordis
 
 Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 
+## Fork Enhancements
+
+This repository builds on upstream `deepseek-ai/deepseek-harness` (`0.2.3-alpha.4`) with additional workspace, governance, and multi-harness plugins:
+
+- **Multi-Harness Orchestration & Review**: Unified driver for Antigravity, Codex, Claude Code, and DSH Native; multi-column Arena comparison (`ui-arena`), isolated Git worktree lanes, and right-sidebar line-range diff review & merge (`ui-worktree-review`).
+- **Pure-Frontend Office Suite (`office-editor-kit` & `ui-office-editor`)**: Offline, zero-Docker viewing, simple editing, native `.docx` / `.pptx` / `.xlsx` comment read/write, atomic version-checked save-back, and one-click comment handoff to the active Agent.
+- **Agent Governance & Safety (`ui-agent-governance`)**:
+  - **ExecPolicy & AI Guardian (`dsh-exec-policy`)**: Declarative command-prefix, path-glob, and network-host rules with layered persistence and optional AI Guardian risk review + manual override.
+  - **External Lifecycle Hooks (`dsh-hooks`)**: Claude Code / Codex-compatible JSON stdin/stdout hooks with SHA-256 workspace trust vetting.
+  - **Plan Mode Hard Gate (`dsh-plan-mode`)**: Mutating-tool enforcement in Plan Mode, `enter_plan_mode`, and persistent `.dsh/plans/<sessionId>.md` artifacts.
+- **Toggleable Cross-Session Memory & Context Economy**:
+  - **Cross-Session Memory (`dsh-memory`)**: Global and per-project ON/OFF switch (zero injection/writes when disabled), Markdown `MEMORY.md` index, and SQLite two-phase extraction with citations.
+  - **Main-Session Turn Checkpoints & Rewind (`dsh-session-rewind`)**: Hidden Git ref turn snapshots, safe working-tree rewind, and dirty-guarded `enter_worktree` / `exit_worktree`.
+  - **Unified `ToolSearch` (`dsh-tool-search`) & Post-Compact Rehydration (`compaction-basic`)**: On-demand deferred tool activation and active-file restoration after compaction.
+- **Persistence, Workspace & Migration**: Split-domain SQLite session catalog + incremental JSONL projection + Goal budgets (`dsh-session-catalog-sqlite`), one-click local Claude Code / Codex config importer with secret redaction (`dsh-external-agent-importer`), LaTeX workspace (`ui-latex`), Skill Manager, and Usage Analytics (`ui-usage`).
+
 ## Developer preview
 
 DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
