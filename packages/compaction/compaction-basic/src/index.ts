@@ -17,6 +17,8 @@ import type { Agent, ModelSelection, PreStepDecision } from '@deepseek-ai/dsh-ag
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
+// Type-only: brings the `tools/result` event map into scope for active-file tracking.
+import type {} from '@deepseek-ai/dsh-tools'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
@@ -30,6 +32,8 @@ import {
   compactSurfaceRegion,
   selectCompactableRange,
 } from './region.ts'
+import { ActiveFileTracker, buildPostCompactRehydration } from './rehydrate.ts'
+import type { TouchedFileAction } from './rehydrate.ts'
 import { summarizeWithLlm } from './summarizer.ts'
 import type { SummarizationInput, SummaryResult, SummaryRoute } from './summarizer.ts'
 import type {
@@ -47,6 +51,12 @@ export type {
   ResolvedRetention,
   ResolvedTargetPolicy,
 } from './types.ts'
+export { ActiveFileTracker, buildPostCompactRehydration } from './rehydrate.ts'
+export type {
+  BuildPostCompactRehydrationOptions,
+  TouchedFileAction,
+  TouchedFileEntry,
+} from './rehydrate.ts'
 
 /** Detach a route that names both provider and model; any other value is no route. */
 function completeRoute(route: { provider?: string; model?: string } | undefined): SummaryRoute | undefined {
@@ -75,6 +85,20 @@ function switchedHeader(previous: EpochHeader | undefined, selection: Readonly<M
 /** Resolve the exact provider/model durably routed for the latest request. */
 function routedTarget(session: Session): SummaryRoute | undefined {
   return completeRoute(session.requestHeader()?.config)
+}
+
+const FILE_TOUCH_ACTIONS: Readonly<Record<string, TouchedFileAction>> = {
+  read: 'read',
+  write: 'write',
+  edit: 'edit',
+}
+
+/** Extract the non-empty `file_path` argument from one file tool call. */
+function filePathFromArguments(args: unknown): string | undefined {
+  if (typeof args !== 'object' || args === null) return undefined
+  if (!('file_path' in args) || typeof args.file_path !== 'string') return undefined
+  const filePath = args.file_path.trim()
+  return filePath.length > 0 ? filePath : undefined
 }
 
 /**
@@ -149,6 +173,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     maxOverflowRetries: maxOverflowRetriesSchema,
     modelPolicies: z.array(modelPolicy),
     auto: z.boolean(),
+    rehydrateActiveFiles: z.boolean(),
   })
 
   /** Resolved and validated compaction configuration. */
@@ -157,14 +182,64 @@ export class BasicCompactionEngine extends CompactionEngine {
   private readonly warnedPressureConfigTargets = new Set<string>()
   private readonly overflowRetries = new WeakMap<Agent, number>()
   private readonly overflowAgents = new WeakMap<Session, Agent>()
+  private readonly activeFiles = new ActiveFileTracker()
+  private readonly rehydrateActiveFiles: boolean
   /** Registered at construction; `summarize()` awaits it, so no read precedes readiness. */
   private readonly answeredRoute: Promise<ProjectionHandle<AnsweredRoute>>
 
   constructor(ctx: Context, config: BasicCompactionConfig = {}) {
     super(ctx)
     this.config = resolveConfig(config)
+    this.rehydrateActiveFiles = this.config.rehydrateActiveFiles ?? true
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
+    this.observeActiveFileTouches()
     if (this.config.auto) this._registerAutomaticCompaction()
+  }
+
+  /** Track successful read, write, and edit calls per session for post-compaction rehydration. */
+  private observeActiveFileTouches(): void {
+    this.ctx.on('tools/result', (exec, result) => {
+      if (result.isError || exec.agent === undefined) return
+      const action = FILE_TOUCH_ACTIONS[exec.name]
+      if (action === undefined) return
+      const filePath = filePathFromArguments(exec.arguments)
+      if (filePath === undefined) return
+      this.activeFiles.record(exec.agent.session.id, filePath, action)
+    })
+  }
+
+  /** Notify an optional hooks service before summarization; failures never block compaction. */
+  private async notifyPreCompact(agent: Agent): Promise<void> {
+    const hooks = this.ctx.get('hooks') as {
+      dispatch?: (name: string, payload: Record<string, unknown>) => unknown
+    } | undefined
+    if (hooks === undefined) return
+    const dispatch = hooks.dispatch
+    if (typeof dispatch !== 'function') return
+    try {
+      await dispatch.call(hooks, 'PreCompact', {
+        session: agent.session,
+        sessionId: agent.session.id,
+        agent,
+      })
+    } catch (error: unknown) {
+      this.ctx.logger.warn(
+        `compaction: PreCompact hook failed: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
+
+  /** Append active-file rehydration content to a summary when enabled and files exist. */
+  private async withActiveFileRehydration(agent: Agent, result: SummaryResult): Promise<SummaryResult> {
+    if (!this.rehydrateActiveFiles) return result
+    const files = this.activeFiles.getTopFiles(agent.session.id)
+    if (files.length === 0) return result
+    const rehydration = await buildPostCompactRehydration(files)
+    if (rehydration === undefined) return result
+    const rehydrationBlock = { type: 'text' as const, text: `\n\n${rehydration}` }
+    const summary = [...result.summary, rehydrationBlock]
+    if (result.llmStreamCall === true) return { ...result, summary }
+    return { ...result, summary }
   }
 
   /** Fail plugin activation when the answered-route projection cannot register. */
@@ -492,7 +567,11 @@ export class BasicCompactionEngine extends CompactionEngine {
   private regionDependencies(): Parameters<typeof compactSurfaceRegion>[0] {
     return {
       meter: this.ctx.tokenMeter,
-      summarize: (input, owner, abort) => this.summarize(input, owner, abort),
+      summarize: async (input, owner, abort) => {
+        await this.notifyPreCompact(owner)
+        const result = await this.summarize(input, owner, abort)
+        return this.withActiveFileRehydration(owner, result)
+      },
       recover: (error, agent, sourceEventSeqs, signal) => this.ctx.waterfall('compaction/summary-error', {
         session: agent.session,
         sourceEventSeqs,
