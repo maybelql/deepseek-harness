@@ -1,0 +1,285 @@
+.root {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  color: var(--dsw-alias-label-primary, var(--color-fg, #1f2328));
+  background: var(--dsw-alias-bg-base, var(--color-bg, #ffffff));
+  font-family: var(--dsw-font, sans-serif);
+  isolation: isolate;
+}
+
+.toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 6px 10px;
+  background: var(--dsw-alias-bg-layer-1, var(--color-bg, #ffffff));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2, var(--color-border, rgba(0, 0, 0, 0.1)));
+}
+
+.formatBadge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  color: #ffffff;
+  border-radius: var(--dsw-radius-sm, 5px);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.formatDocx {
+  background: #2b579a;
+}
+
+.formatPptx {
+  background: #c43e1c;
+}
+
+.formatXlsx {
+  background: #217346;
+}
+
+.fileName {
+  overflow: hidden;
+  max-width: 220px;
+  margin-left: 2px;
+  color: var(--dsw-alias-label-secondary, #444);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dirtyDot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 2px 0 4px;
+  background: var(--dsw-alias-label-caption, rgba(0, 0, 0, 0.2));
+  border-radius: 50%;
+  opacity: 0.4;
+}
+
+.dirtyDotActive {
+  background: var(--dsw-alias-state-warn-primary, #d97706);
+  opacity: 1;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 22%, transparent);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.toolButton {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  background: transparent;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-sm, 6px);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolButton:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary, #1f2328);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06));
+}
+
+.toolButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.toolButtonPrimary {
+  color: var(--dsw-alias-label-primary-foreground, #ffffff);
+  background: var(--dsw-alias-button-primary-fill, #1f2328);
+}
+
+.toolButtonPrimary:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary-foreground, #ffffff);
+  background: var(--dsw-alias-button-primary-hover, #333333);
+}
+
+.toolButtonAgent {
+  color: var(--dsw-alias-state-business-primary, #2563eb);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #2563eb) 30%, transparent);
+}
+
+.toolButtonActive {
+  color: var(--dsw-alias-state-business-primary, #2563eb);
+  background: var(--dsw-alias-state-business-tertiary, rgba(37, 99, 235, 0.12));
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #2563eb) 35%, transparent);
+}
+
+.shortcut {
+  padding: 1px 4px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+  font-family: var(--dsh-font-family-code-default, monospace);
+  font-size: 10px;
+  line-height: 1.4;
+  opacity: 0.88;
+}
+
+.conflictBar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  color: var(--dsw-alias-state-warn-label, #92400e);
+  background: var(--dsw-alias-state-warn-tertiary, #fef3c7);
+  border-bottom: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 30%, transparent);
+  font-size: 12px;
+}
+
+.conflictBar > svg {
+  flex: none;
+}
+
+.conflictText {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.conflictText > span {
+  color: var(--dsw-alias-label-secondary, #555);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.conflictButton {
+  height: 28px;
+  padding: 0 10px;
+  color: inherit;
+  background: transparent;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-label, #92400e) 35%, transparent);
+  border-radius: var(--dsw-radius-sm, 6px);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.conflictButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d97706) 12%, transparent);
+}
+
+.conflictPrimary {
+  color: var(--dsw-alias-label-primary-foreground, #ffffff);
+  background: var(--dsw-alias-state-warn-label, #b45309);
+  border-color: transparent;
+}
+
+.conflictPrimary:hover:not(:disabled) {
+  background: var(--dsw-alias-state-warn-label, #92400e);
+}
+
+.conflictButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.bodyArea {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewArea {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.status {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary, #555);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.statusText {
+  max-width: 460px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.toast {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 10;
+  max-width: min(460px, calc(100% - 32px));
+  padding: 8px 14px;
+  color: var(--dsw-alias-toast-label, #f9fafb);
+  background: var(--dsw-alias-toast-bg, rgba(31, 41, 55, 0.94));
+  border-radius: var(--dsw-radius-md, 8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+  line-height: 1.45;
+  transform: translateX(-50%);
+  overflow-wrap: anywhere;
+}
+
+.toastSuccess {
+  border-left: 3px solid var(--dsw-alias-state-success-primary, #16a34a);
+}
+
+.toastError {
+  border-left: 3px solid var(--dsw-alias-state-error-primary, #dc2626);
+}
+
+.toastInfo {
+  border-left: 3px solid var(--dsw-alias-state-warn-primary, #d97706);
+}
+
+@media (width < 720px) {
+  .bodyArea {
+    flex-direction: column;
+  }
+
+  .fileName {
+    display: none;
+  }
+
+  .shortcut {
+    display: none;
+  }
+}
