@@ -347,6 +347,66 @@
       config:
         outputDirectory: !!js dshHomePath('office-kit', 'outputs')
 
+    - id: office-editor-kit
+      name: '@deepseek-ai/dsh-office-editor-kit'
+      config:
+        maxFileBytes: 33554432
+        allowOutsideWorkspace: false
+
+    - id: exec-policy
+      name: '@deepseek-ai/dsh-exec-policy'
+      config:
+        globalRulesPath: !!js dshHomePath('exec-policy.json')
+        defaultReviewer: user
+        guardianMaxAutoAllowRisk: low
+        enabled: true
+
+    - id: hooks
+      name: '@deepseek-ai/dsh-hooks'
+      config:
+        enabled: true
+        globalConfigPath: !!js dshHomePath('hooks.json')
+        trustStorePath: !!js dshHomePath('hooks-trust.json')
+
+    - id: memory
+      name: '@deepseek-ai/dsh-memory'
+      config:
+        enabled: true
+        globalDir: !!js dshHomePath('memory')
+        dbPath: !!js dshHomePath('memories.sqlite')
+
+    - id: session-rewind
+      name: '@deepseek-ai/dsh-session-rewind'
+      config:
+        enabled: true
+
+    - id: tool-search
+      name: '@deepseek-ai/dsh-tool-search'
+      config:
+        enabled: true
+
+    - id: session-catalog-sqlite
+      name: '@deepseek-ai/dsh-session-catalog-sqlite'
+      config:
+        dataDir: !!js dshHomePath('catalog-sqlite')
+        enabled: true
+
+    - id: external-agent-importer
+      name: '@deepseek-ai/dsh-external-agent-importer'
+      config:
+        dshHome: !!js dshHomePath()
+
+    - id: latex-kit
+      name: '@deepseek-ai/dsh-latex-kit'
+      config:
+        texBinDir: ''
+        compiler: xelatex
+        projectDir: ''
+        mainFile: ''
+        outputDir: build
+        timeoutMs: 120000
+        runBibtex: false
+
     # Every profile uses the packaged Office skills. Desktop supplies their Python
     # environment through the primary runtime named by DSH_PRIMARY_RUNTIME and
     # selects `workspace-dependencies`. A Desktop profile launched without a
@@ -364,10 +424,23 @@
       config:
         pythonEnvironment: !!js "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'"
 
+    # Local skill file management over the skillManager Remote namespace.
+    - id: skill-manager
+      name: '@deepseek-ai/dsh-skill-manager'
+
     # The right Sidebar's document tab: bounded file reads with selectable
     # Markdown, code, HTML, PDF, Office, and plain-text renderers.
     - id: ui-sidebar-documentpreview
       name: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview'
+
+    # Editable Word (.docx), PowerPoint (.pptx), and Excel (.xlsx) viewer,
+    # native comment annotator, and AI-assisted co-editing plugin.
+    - id: ui-office-editor
+      name: '@deepseek-ai/dsh-client-ui-office-editor'
+
+    # Settings → Plugins → Agent Governance (Memory ON/OFF, ExecPolicy/Guardian, Hooks, Importer)
+    - id: ui-agent-governance
+      name: '@deepseek-ai/dsh-client-ui-agent-governance'
 
     # Web profiles opt in; Desktop retains sandboxed HTTP(S) Browser tabs.
     - id: ui-sidebar-browser
@@ -514,6 +587,11 @@
     - id: ui-schedule
       name: '@deepseek-ai/dsh-client-ui-schedule'
 
+    # Global Token Usage, Cache Hit & Cost Analytics dashboard panel over the
+    # Host usageAnalytics Remote namespace.
+    - id: ui-usage
+      name: '@deepseek-ai/dsh-client-ui-usage'
+
     # Session panel: the header toggle and the floating panel over the main
     # Conversation body, with the Environment section other plugins extend.
     - id: ui-session-panel
@@ -545,6 +623,10 @@
     - id: ui-harness-hub
       name: '@deepseek-ai/dsh-client-ui-harness-hub'
 
+    # Settings → Skills & MCP: local skill files and configured MCP servers.
+    - id: ui-settings-skills
+      name: '@deepseek-ai/dsh-client-ui-settings-skills'
+
     # Worktree Diff review and merge drawer over the worktreeReview Remote namespace.
     - id: ui-worktree-review
       name: '@deepseek-ai/dsh-client-ui-worktree-review'
@@ -552,6 +634,10 @@
     # Multi-harness Arena panel over the arena Remote namespace.
     - id: ui-arena
       name: '@deepseek-ai/dsh-client-ui-arena'
+
+    # LaTeX workspace right-Sidebar tab and Plugins settings card over the latex Remote namespace.
+    - id: ui-latex
+      name: '@deepseek-ai/dsh-client-ui-latex'
 
     # Region-local More menus: pin or unpin plugin launchers and start a
     # plugin draft.

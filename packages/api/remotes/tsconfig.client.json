@@ -14,6 +14,15 @@
     { "path": "../../team/agent-team" },
     { "path": "../../collab/collab-review-merge" },
     { "path": "../../collab/collab-orchestrator" },
+    { "path": "../../document/latex-kit" },
+    { "path": "../../document/office-editor-kit" },
+    { "path": "../../interaction/exec-policy" },
+    { "path": "../../extensions/hooks" },
+    { "path": "../../context/memory" },
+    { "path": "../../session/session-rewind" },
+    { "path": "../../session/session-catalog-sqlite" },
+    { "path": "../../extensions/external-agent-importer" },
+    { "path": "../../skill/skill-manager" },
     { "path": "../../client/product-analytics/tsconfig.client.json" },
     {
       "path": "../../../vendor/cordis"
@@ -71,6 +80,9 @@
     },
     {
       "path": "../../harness/harness-registry"
+    },
+    {
+      "path": "../../usage/usage-analytics"
     },
     {
       "path": "../../settings/settings"

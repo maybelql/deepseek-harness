@@ -5,6 +5,8 @@ import productAnalyticsRemote from '@deepseek-ai/dsh-client-product-analytics/re
 export type {} from '@deepseek-ai/dsh-client-product-analytics/remote'
 import agentPresetsRemote from '@deepseek-ai/dsh-agent-preset-registry/remote'
 import harnessesRemote from '@deepseek-ai/dsh-harness-registry/remote'
+import usageAnalyticsRemote from '@deepseek-ai/dsh-usage-analytics/remote'
+export type {} from '@deepseek-ai/dsh-usage-analytics/remote'
 import worktreeReviewRemote from '@deepseek-ai/dsh-collab-review-merge/remote'
 export type {} from '@deepseek-ai/dsh-collab-review-merge/remote'
 import arenaRemote from '@deepseek-ai/dsh-collab-orchestrator/remote'
@@ -16,12 +18,31 @@ export type {} from '@deepseek-ai/dsh-agent-team/remote'
 import accountRemote from '@deepseek-ai/dsh-deepseek-account/remote'
 import settingsControllerRemote from '@deepseek-ai/dsh-api-settings-controller/remote'
 import officeKitRemote from '@deepseek-ai/dsh-office-kit/remote'
+import officeEditorRemote from '@deepseek-ai/dsh-office-editor-kit/remote'
+export type {} from '@deepseek-ai/dsh-office-editor-kit/remote'
+import execPolicyRemote from '@deepseek-ai/dsh-exec-policy/remote'
+export type {} from '@deepseek-ai/dsh-exec-policy/remote'
+import hooksRemote from '@deepseek-ai/dsh-hooks/remote'
+export type {} from '@deepseek-ai/dsh-hooks/remote'
+import memoryRemote from '@deepseek-ai/dsh-memory/remote'
+export type {} from '@deepseek-ai/dsh-memory/remote'
+import sessionRewindRemote from '@deepseek-ai/dsh-session-rewind/remote'
+export type {} from '@deepseek-ai/dsh-session-rewind/remote'
+import sessionCatalogRemote from '@deepseek-ai/dsh-session-catalog-sqlite/remote'
+export type {} from '@deepseek-ai/dsh-session-catalog-sqlite/remote'
+import externalAgentImporterRemote from '@deepseek-ai/dsh-external-agent-importer/remote'
+export type {} from '@deepseek-ai/dsh-external-agent-importer/remote'
+import latexRemote from '@deepseek-ai/dsh-latex-kit/remote'
+export type {} from '@deepseek-ai/dsh-latex-kit/remote'
 import goalsRemote from '@deepseek-ai/dsh-goal/remote'
 import scheduleRemote from '@deepseek-ai/dsh-schedule/remote'
 import llmRemote from '@deepseek-ai/dsh-llm/remote'
 import dynamicRemote from '@deepseek-ai/dsh-cordis-host-runner/remote'
 import pluginManagerRemote from '@deepseek-ai/dsh-plugin-manager/remote'
 import mcpManagerRemote from '@deepseek-ai/dsh-mcp-manager/remote'
+import skillManagerRemote from '@deepseek-ai/dsh-skill-manager/remote'
+export { skillManagerRemote }
+export type {} from '@deepseek-ai/dsh-skill-manager/remote'
 import toolResultsRemote from '@deepseek-ai/dsh-client-ui-trajectory/remote'
 import pluginRegistryProbeRemote from '@deepseek-ai/dsh-client-ui-plugin-manager/remote'
 import connectorAccountsRemote from '@deepseek-ai/dsh-client-ui-connector-account/remote'
@@ -71,6 +92,7 @@ export type {
 export type { PluginInventorySnapshot } from '@deepseek-ai/dsh-host-plugin-inventory/types'
 export type {} from '@deepseek-ai/dsh-agent-preset-registry/remote'
 export type {} from '@deepseek-ai/dsh-harness-registry/remote'
+export type {} from '@deepseek-ai/dsh-usage-analytics/remote'
 export type {} from '@deepseek-ai/dsh-user-questions/remote'
 export type {} from '@deepseek-ai/dsh-commands/remote'
 export type {} from '@deepseek-ai/dsh-web/remote'
@@ -117,6 +139,14 @@ export type {
   HarnessInstallState, HarnessLoginEvent, HarnessModelInfo, HarnessOverrides, HarnessPermissionMode, HarnessProbeError,
   HarnessProvisionProgress, HarnessQuota,
 } from '@deepseek-ai/dsh-harness-registry/types'
+// Usage & cost analytics vocabulary for the usageAnalytics namespace.
+export type {
+  CostBreakdown, ModelPriceEntry, PriceSourceKind, PricingCatalogResponse, PricingSettings,
+  SessionCostSummary, SessionModelCostRow, SyncLiteLlmResult, TokenBuckets,
+  UpdatePricingSettingsRequest, UpsertCustomPriceRequest, UsageCurrency, UsageDashboardRequest,
+  UsageDashboardResponse, UsageModelRow, UsageProviderRow, UsageSessionRow, UsageSourceAvailability,
+  UsageSourceKind, UsageSummaryKpi, UsageTimeBucket, UsageTimeRange, UsageWorkspaceRow,
+} from '@deepseek-ai/dsh-usage-analytics/types'
 // Worktree review vocabulary for the worktreeReview namespace.
 export type {
   DispatchConflictResolutionResult, LaneDiffFile, LaneDiffSummary, LineComment, MergeLaneRequest, MergeLaneResult,
@@ -231,18 +261,19 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const disposers: Array<() => Promise<void>> = []
   try {
     for (const contribution of [
-      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, worktreeReviewRemote, arenaRemote, commandsRemote, agentTeamsRemote,
+      productAnalyticsRemote, agentPresetsRemote, harnessesRemote, usageAnalyticsRemote,
+      worktreeReviewRemote, arenaRemote, commandsRemote, agentTeamsRemote,
       settingsControllerRemote,
       accountRemote,
       goalsRemote, llmRemote, dynamicRemote, scheduleRemote,
-      pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, pluginMarketRemote, pluginRegistryProbeRemote,
+      pluginInventoryRemote, pluginManagerRemote, mcpManagerRemote, skillManagerRemote, pluginMarketRemote, pluginRegistryProbeRemote,
       connectorAccountsRemote,
       toolResultsRemote,
       messageFeedbackRemote, sessionFeedbackRemote,
       fileUploadsRemote, fileReferencesRemote, sessionReferencesRemote,
       permissionPresetsRemote, subagentsRemote, sessionRemote, sessionStatusRemote, jobRemote,
       workspaceRemote, workspaceFilesRemote, terminalRemote,
-      officeKitRemote, userQuestionsRemote, webRemote, actionCardsRemote, pluginRecommendationsRemote,
+      officeKitRemote, officeEditorRemote, execPolicyRemote, hooksRemote, memoryRemote, sessionRewindRemote, sessionCatalogRemote, externalAgentImporterRemote, latexRemote, userQuestionsRemote, webRemote, actionCardsRemote, pluginRecommendationsRemote,
     ]) {
       disposers.push(await ctx.remote.$mount(contribution))
     }
